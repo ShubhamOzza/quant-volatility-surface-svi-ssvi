@@ -1,5 +1,8 @@
 # Model card: arbitrage-free SVI surface calibration
 
+This card describes the calibration in this repository, what it was tested on, and where it should not be trusted.
+The numbers behind each statement are in `README.md` and the notebook.
+
 ## What it is
 
 A calibration of the SVI implied-volatility parameterisation to a listed option chain, following Section 5.2 of
@@ -10,7 +13,7 @@ expiry fitted to mid prices with large penalties for butterfly arbitrage (g(k) <
 ## Intended use
 
 * Teaching and research: seeing what the paper's conditions do on real quotes.
-* A starting point for a production surface, not a production surface.
+* A starting point for building a production surface; it is not one.
 
 ## Not intended for
 
@@ -36,4 +39,5 @@ The test of the paper's fit claim was fixed in `config.yaml` before the real dat
   paper's "almost perfect" fit is not reached on this data.
 * A few expiries keep a very small negative g that the wing repair cannot remove; see the README.
 * Results depend on the snapshot. A different day will give different numbers.
-* Discount factors come from a straight-line fit to put-call-parity rates, not from an OIS curve.
+* Discount factors come from a straight-line fit to the put-call-parity rates of every expiry rather than from an OIS
+  curve, and the noisy short expiries tilt that line down at the long end.

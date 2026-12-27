@@ -139,3 +139,17 @@ def test_results_file_consistent():
 def test_documents_in_sync_with_results():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "render.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_notebook_text_in_sync_with_results():
+    if not (ROOT / "reports" / "results.json").exists():
+        pytest.skip("run python -m svi.run_all first")
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "make_notebook.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_render_writes_yes_no_values_as_words():
+    sys.path.insert(0, str(ROOT / "tools"))
+    from render import render_text
+    ctx = {"results": {"a": True, "b": False}}
+    assert render_text("{{results.a?passes|fails}} {{results.b?passes|fails}}", ctx) == "passes fails"

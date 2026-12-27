@@ -2,14 +2,16 @@
 
 <!-- README.md is generated from README.template.md by tools/render.py. Edit the template, not README.md. -->
 
-This project rebuilds the paper *Arbitrage-free SVI volatility surfaces* (Gatheral & Jacquier, Quantitative
-Finance 2014, [arXiv:1204.0646](https://arxiv.org/abs/1204.0646)) from the formulas up. It then checks the paper's
-printed numbers, its theorems, and its calibration recipe on a real S&P 500 (SPX) option chain.
+I rebuilt the paper *Arbitrage-free SVI volatility surfaces* (Gatheral & Jacquier, Quantitative Finance 2014,
+[arXiv:1204.0646](https://arxiv.org/abs/1204.0646)) from the formulas up, then checked its printed numbers, its
+theorems and its calibration recipe on a real S&P 500 (SPX) option chain.
 
-Every number below is read from `reports/results.json`, which `python -m svi.run_all` writes. Nothing is typed by
-hand. The test suite fails if this file falls out of date.
+The notebook, [`notebooks/Gatheral_Jacquier_2014_Replication.ipynb`](notebooks/Gatheral_Jacquier_2014_Replication.ipynb),
+walks through every step: what it does, why, and what the result means. This README is the summary. Every number
+in both is read from `reports/results.json`, which `python -m svi.run_all` writes, and the tests fail if either
+falls out of date.
 
-**Project page:** https://shubhamozza.github.io/quant-volatility-surface-svi-ssvi/
+Project page: https://shubhamozza.github.io/quant-volatility-surface-svi-ssvi/
 
 ## Results at a glance
 
@@ -66,8 +68,8 @@ The Vogt smile's raw parameters are taken from equation (3.8). Everything else i
   k = 0.8795 (Figure 1). The guaranteed repair lifts the minimum of g to
   0.2535.
 * Remark 5.1: v(1 - rho^2) = 0.015795 against
-  v_tilde = 0.011625, so the condition is
-  False for the Vogt smile, as the paper says.
+  v_tilde = 0.011625, so the condition
+  fails for the Vogt smile, as the paper says.
 
 ![Vogt smile and its repairs](figures/fig1_vogt_repair.png)
 
@@ -204,7 +206,7 @@ replication design"): the fitted vol must lie inside the bid-ask range for at le
   In 36 of 46 expiries the median error is larger than
   the median half-spread.
   Median share inside the spread: 27%.
-* The first expiry has 86% of quotes inside the spread. The paper found the first expiry to be the worst; here, is it the worst: False.
+* The first expiry has 86% of quotes inside the spread. The paper found the first expiry to be the worst; here it is not the worst.
 * Unconstrained SVI does better on this measure (median 38% inside the
   spread) and in RMSE (0.24 against 1.24 vol
   points), but it is also far from the bar. The price of removing arbitrage is visible; the larger problem is
@@ -245,8 +247,8 @@ T^(-1/2). The fitted skew of each expiry is psi_t / sqrt(T) (psi_t in SVI-JW is 
 Regressing log |d sigma / dk| on log T across
 42 expiries (T >= 0.02 years) gives a slope of
 **-0.328**, with a 95% bootstrap interval of
-[-0.360, -0.293]. Is -1/2 inside the interval:
-False. The points are not on one straight line either: the skew is flatter
+[-0.360, -0.293], which
+excludes the square-root value of -1/2. The points are not on one straight line either: the skew is flatter
 than the fit at the shortest expiries and steeper at the longest, so a single power law is only a summary.
 
 ![Skew scaling](figures/fig5_skew_scaling.png)
@@ -308,6 +310,9 @@ tools/render.py        fills the templates from reports/results.json
 * One snapshot on one day (Christmas Eve, a half session). The paper also used one snapshot, but results on a
   different day will differ.
 * Yahoo quotes are delayed and not synchronised across strikes; the stale filter removes the worst cases only.
+* The discount curve pools the parity rates of every expiry, so the noisy short expiries tilt it down at the long
+  end and the longest forwards carry a small error. It was part of the pre-registered design and stays; the
+  Longstaff & Schwartz project fits the curve to expiries of at least 0.2 years instead.
 * The SSVI extrapolation of Section 5.3 is not implemented, so calendar arbitrage is controlled only within the
   quoted strikes. Butterfly arbitrage is checked on k in [-10,
   10], and small violations remain in some expiries (Section 4).

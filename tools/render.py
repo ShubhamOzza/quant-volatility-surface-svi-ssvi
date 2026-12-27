@@ -7,6 +7,7 @@ No result is typed into a document by hand. A template refers to values by path:
     {{config.data.ticker}}               a setting
     {{table:replication}}                results["tables"]["replication"] as a Markdown table
     {{htmltable:replication}}            the same table as HTML
+    {{results.claims.c1?holds|fails}}    a yes/no value written as words
 
 Usage (from the project root):
     python tools/render.py            write README.md and docs/index.html
@@ -96,6 +97,10 @@ def render_text(text: str, ctx: dict) -> str:
             return markdown_table(ctx, expr[6:])
         if expr.startswith("htmltable:"):
             return html_table(ctx, expr[10:])
+        if "?" in expr:
+            path, _, words = expr.partition("?")
+            yes, _, no = words.partition("|")
+            return yes if lookup(ctx, path.strip()) else no
         path, _, spec = expr.partition(":")
         return _fmt(lookup(ctx, path.strip()), spec.strip() or None)
 

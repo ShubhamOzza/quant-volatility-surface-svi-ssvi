@@ -201,6 +201,15 @@ def main(argv=None) -> None:
     per_spread.to_csv(out_dir / "per_expiry_spread_weighted.csv", index=False, lineterminator="\n")
     cols = ["expiry", "root", "type", "strike", "bid", "ask", "T", "F", "D", "k", "iv_bid", "iv_mid", "iv_ask"]
     panel[cols].to_csv(out_dir / "iv_panel.csv", index=False, lineterminator="\n", float_format="%.8g")
+    # Fitted raw-SVI parameters per expiry (final arbitrage-free fit, unconstrained fit, square-root SVI start),
+    # so the notebook can redraw any slice without refitting.
+    params = []
+    for i, T in enumerate(fit["T"]):
+        row = {"expiry": per.loc[np.isclose(per["T"], T), "expiry"].iloc[0], "T": float(T), "theta": float(fit["theta"][i])}
+        for name in ("svi", "free", "ssvi"):
+            row |= {f"{name}_{k}": v for k, v in fit[f"{name}_slices"][i].as_dict().items()}
+        params.append(row)
+    pd.DataFrame(params).to_csv(out_dir / "svi_params.csv", index=False, lineterminator="\n", float_format="%.12g")
 
     print("6/6 figures and documents")
     figures.fig_vogt(rep, targets, cfg, fig_dir / "fig1_vogt_repair.png")

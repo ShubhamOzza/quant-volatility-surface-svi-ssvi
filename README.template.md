@@ -2,14 +2,16 @@
 
 <!-- README.md is generated from README.template.md by tools/render.py. Edit the template, not README.md. -->
 
-This project rebuilds the paper *Arbitrage-free SVI volatility surfaces* (Gatheral & Jacquier, Quantitative
-Finance 2014, [arXiv:1204.0646](https://arxiv.org/abs/1204.0646)) from the formulas up. It then checks the paper's
-printed numbers, its theorems, and its calibration recipe on a real S&P 500 (SPX) option chain.
+I rebuilt the paper *Arbitrage-free SVI volatility surfaces* (Gatheral & Jacquier, Quantitative Finance 2014,
+[arXiv:1204.0646](https://arxiv.org/abs/1204.0646)) from the formulas up, then checked its printed numbers, its
+theorems and its calibration recipe on a real S&P 500 (SPX) option chain.
 
-Every number below is read from `reports/results.json`, which `python -m svi.run_all` writes. Nothing is typed by
-hand. The test suite fails if this file falls out of date.
+The notebook, [`notebooks/Gatheral_Jacquier_2014_Replication.ipynb`](notebooks/Gatheral_Jacquier_2014_Replication.ipynb),
+walks through every step: what it does, why, and what the result means. This README is the summary. Every number
+in both is read from `reports/results.json`, which `python -m svi.run_all` writes, and the tests fail if either
+falls out of date.
 
-**Project page:** {{config.project.pages}}
+Project page: {{config.project.pages}}
 
 ## Results at a glance
 
@@ -56,8 +58,8 @@ The Vogt smile's raw parameters are taken from equation (3.8). Everything else i
   k = {{results.replication.vogt.min_g_at_k:.4f}} (Figure 1). The guaranteed repair lifts the minimum of g to
   {{results.replication.guaranteed.min_g:.4f}}.
 * Remark 5.1: v(1 - rho^2) = {{results.replication.remark51.lhs_v_1_minus_rho2:.6f}} against
-  v_tilde = {{results.replication.remark51.rhs_v_tilde:.6f}}, so the condition is
-  {{results.replication.remark51.condition_holds}} for the Vogt smile, as the paper says.
+  v_tilde = {{results.replication.remark51.rhs_v_tilde:.6f}}, so the condition
+  {{results.replication.remark51.condition_holds?holds|fails}} for the Vogt smile, as the paper says.
 
 ![Vogt smile and its repairs](figures/fig1_vogt_repair.png)
 
@@ -137,7 +139,7 @@ replication design"): the fitted vol must lie inside the bid-ask range for at le
   In {{results.real.n_err_above_half_spread}} of {{results.real.n_expiries}} expiries the median error is larger than
   the median half-spread.
   Median share inside the spread: {{results.real.claim.rest_median_within_spread:.0%}}.
-* The first expiry has {{results.real.claim.first_expiry_within_spread:.0%}} of quotes inside the spread. The paper found the first expiry to be the worst; here, is it the worst: {{results.real.claim.first_is_worst}}.
+* The first expiry has {{results.real.claim.first_expiry_within_spread:.0%}} of quotes inside the spread. The paper found the first expiry to be the worst; here it {{results.real.claim.first_is_worst?is the worst too|is not the worst}}.
 * Unconstrained SVI does better on this measure (median {{results.real.free_within_median:.0%}} inside the
   spread) and in RMSE ({{results.real.free_rmse_median:.2f}} against {{results.real.svi_rmse_median:.2f}} vol
   points), but it is also far from the bar. The price of removing arbitrage is visible; the larger problem is
@@ -178,8 +180,8 @@ T^(-1/2). The fitted skew of each expiry is psi_t / sqrt(T) (psi_t in SVI-JW is 
 Regressing log |d sigma / dk| on log T across
 {{results.real.skew.n_expiries}} expiries (T >= {{config.extension.skew_min_years}} years) gives a slope of
 **{{results.real.skew.slope:.3f}}**, with a {{config.extension.ci_level:.0%}} bootstrap interval of
-[{{results.real.skew.ci_low:.3f}}, {{results.real.skew.ci_high:.3f}}]. Is -1/2 inside the interval:
-{{results.real.skew.sqrt_svi_inside_ci}}. The points are not on one straight line either: the skew is flatter
+[{{results.real.skew.ci_low:.3f}}, {{results.real.skew.ci_high:.3f}}], which
+{{results.real.skew.sqrt_svi_inside_ci?includes|excludes}} the square-root value of -1/2. The points are not on one straight line either: the skew is flatter
 than the fit at the shortest expiries and steeper at the longest, so a single power law is only a summary.
 
 ![Skew scaling](figures/fig5_skew_scaling.png)
@@ -241,6 +243,9 @@ tools/render.py        fills the templates from reports/results.json
 * One snapshot on one day (Christmas Eve, a half session). The paper also used one snapshot, but results on a
   different day will differ.
 * Yahoo quotes are delayed and not synchronised across strikes; the stale filter removes the worst cases only.
+* The discount curve pools the parity rates of every expiry, so the noisy short expiries tilt it down at the long
+  end and the longest forwards carry a small error. It was part of the pre-registered design and stays; the
+  Longstaff & Schwartz project fits the curve to expiries of at least 0.2 years instead.
 * The SSVI extrapolation of Section 5.3 is not implemented, so calendar arbitrage is controlled only within the
   quoted strikes. Butterfly arbitrage is checked on k in [{{config.replication.check_grid.min}},
   {{config.replication.check_grid.max}}], and small violations remain in some expiries (Section 4).
