@@ -1,0 +1,78 @@
+# Every setting used by the pipeline lives here. Code reads it; nothing below is repeated in code.
+# Thresholds in `claims` and `extension` were fixed BEFORE the real-data run (see git history).
+
+project:
+  title: "Arbitrage-free SVI volatility surfaces: replicating Gatheral & Jacquier (2014)"
+  repo: https://github.com/ShubhamOzza/quant-volatility-surface-svi-ssvi
+  pages: https://shubhamozza.github.io/quant-volatility-surface-svi-ssvi/
+
+paper:
+  citation: "Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. Quantitative Finance, 14(1), 59-71."
+  url: https://arxiv.org/abs/1204.0646
+  pdf_url: https://arxiv.org/pdf/1204.0646
+  pdf_file: paper/Gatheral_Jacquier_2014_Arbitrage_free_SVI.pdf
+
+replication:
+  # Figures 1 and 2 of the paper plot log-strike from -1.5 to 1.5.
+  plot_grid: {min: -1.5, max: 1.5, n: 601}
+  # Butterfly checks need the whole real line; SVI wings are linear, so a wide grid is enough.
+  check_grid: {min: -10.0, max: 10.0, n: 40001}
+  # Closed-form results: the paper prints 7 significant digits.
+  tolerance_exact_rel: 2.0e-6
+  # The "optimal" repaired wing depends on a strike grid and objective the paper does not fully state.
+  tolerance_optimal_rel: 0.01
+  # Grid of option strikes for the paper's "sum of squared price differences" objective (Example 5.1).
+  optimal_fit_grid: {min: -1.5, max: 1.5, n: 61}
+  butterfly_penalty: 1.0e6
+  # Monte Carlo check of Theorems 4.1 / 4.2 and Lemma 4.2 on random SSVI parameters.
+  theorem_check: {n_draws: 5000, seed: 20140101, theta_max: 2.0, k_max_scaled: 60.0, n_k: 4001}
+  remark44_check: {n_draws: 300, theta_min: 1.0e-4, theta_max: 5.0, n_theta: 80}
+
+data:
+  source: yahoo
+  underlying: "^SPX"
+  snapshot_csv: data/spx_options_snapshot.csv
+  snapshot_meta: data/spx_options_snapshot_meta.json
+  timezone: America/New_York
+  # Settlement times: SPXW weeklies settle on the 4pm close; standard SPX monthlies and the SPXO contracts listed
+  # on VIX-settlement Wednesdays settle on the opening print.
+  settle_time: {SPXW: "16:00", SPX: "09:30", SPXO: "09:30"}
+  preferred_root: SPXW
+  day_count: 365.0
+
+filters:
+  min_days_to_expiry: 0.5
+  max_years_to_expiry: 2.5
+  min_bid: 0.05
+  max_rel_spread: 1.0
+  min_quotes_per_expiry: 15
+  parity_strikes: 60          # strikes nearest the money used for the put-call-parity rate and forward
+  discount_factor_range: [0.85, 1.001]
+  iv_bounds: [1.0e-4, 5.0]
+
+calibration:
+  # Section 5.2: square-root SVI initial guess, then slice-by-slice SVI with a crossedness penalty.
+  sqrt_svi_start: {rho: -0.7, eta: 1.0}
+  crossedness_penalty: 1.0e3
+  butterfly_penalty: 1.0e3
+  grid: {min: -5.0, max: 5.0, n: 2001}
+  bounds:
+    a: [-1.0, 1.0]
+    b: [1.0e-6, 5.0]
+    rho: [-0.999, 0.999]
+    m: [-2.0, 2.0]
+    sigma: [1.0e-4, 3.0]
+  max_nfev: 4000
+  holdout_every: 5            # every 5th strike (sorted by log-strike) is held out in the overfitting check
+
+claims:
+  # Section 5.4: "with the sole exception of the first expiration ... the fit quality is almost perfect."
+  # Pre-registered reading: the fitted SVI vol lies inside the bid-ask implied-vol range for at least this
+  # share of quotes in EVERY expiry except the first.
+  within_spread_share_min: 0.90
+
+extension:
+  # Beyond the paper: does the ATM skew scale like T^(-1/2), the square-root SVI assumption?
+  skew_min_years: 0.02        # skip expiries shorter than about a week
+  bootstrap: {n: 5000, seed: 7}
+  ci_level: 0.95

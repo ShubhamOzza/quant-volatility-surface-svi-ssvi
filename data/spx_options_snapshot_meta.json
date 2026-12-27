@@ -1,0 +1,10 @@
+{
+  "source": "Yahoo Finance via yfinance",
+  "underlying": "^SPX",
+  "retrieved_utc": "2026-12-27T07:25:22+00:00",
+  "last_trade_utc": "2026-12-24T18:14:59+00:00",
+  "spot_close": 7430.93017578125,
+  "spot_date": "2026-12-24",
+  "n_rows": 19950,
+  "n_expiries": 50
+}

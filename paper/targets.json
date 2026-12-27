@@ -1,0 +1,45 @@
+{
+  "_source": "Gatheral & Jacquier (2014), arXiv:1204.0646v4. Numbers transcribed from the paper; page numbers are the arXiv PDF's.",
+  "example31_vogt_raw": {
+    "_where": "Example 3.1, equation (3.8), p.10. Order in the paper: (a, b, m, rho, sigma), t = 1.",
+    "a": -0.0410,
+    "b": 0.1331,
+    "m": 0.3586,
+    "rho": 0.3060,
+    "sigma": 0.4153,
+    "t": 1.0
+  },
+  "example51_jw": {
+    "_where": "Example 5.1, p.20: SVI-JW parameters of the Vogt smile (v, psi, p, c, v_tilde).",
+    "v": 0.01742625,
+    "psi": -0.1752111,
+    "p": 0.6997381,
+    "c": 1.316798,
+    "v_tilde": 0.0116249
+  },
+  "example51_guaranteed": {
+    "_where": "Example 5.1, p.20: wing and minimum variance that guarantee no butterfly arbitrage (Section 5.1 formulas).",
+    "c": 0.3493158,
+    "v_tilde": 0.01548182
+  },
+  "example51_optimal": {
+    "_where": "Example 5.1, p.20: 'optimal' arbitrage-free choice found by least squares on option prices plus a butterfly penalty.",
+    "c": 0.8564763,
+    "v_tilde": 0.0116249
+  },
+  "figure1_claim": {
+    "_where": "Figure 1, p.10: the Vogt smile has a negative density (g(k) < 0 somewhere).",
+    "g_negative": true
+  },
+  "remark51_claim": {
+    "_where": "Remark 5.1, p.20: the condition v(1 - rho^2) < v_tilde needed for alpha_t > 0 is violated for the Vogt smile.",
+    "condition_holds": false
+  },
+  "section54": {
+    "_where": "Section 5.4, p.23: SPX quotes, 3pm 15-Sep-2011, 14 expirations from T = 0.0027 to T = 2.26.",
+    "n_expirations": 14,
+    "T_min": 0.0027,
+    "T_max": 2.26,
+    "claim": "With the sole exception of the first expiration, the fit quality is almost perfect."
+  }
+}

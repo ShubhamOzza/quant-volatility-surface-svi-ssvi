@@ -1,5 +1,10 @@
-__pycache__/
+﻿__pycache__/
 *.pyc
 .ipynb_checkpoints/
+.pytest_cache/
 .DS_Store
-*.log.tmp
+~$*
+
+# local only, not part of the repo
+_archive_old_version/
+paper/*.pdf
