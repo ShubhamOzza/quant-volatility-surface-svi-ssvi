@@ -49,20 +49,30 @@ filters:
   parity_strikes: 60          # strikes nearest the money used for the put-call-parity rate and forward
   discount_factor_range: [0.85, 1.001]
   iv_bounds: [1.0e-4, 5.0]
+  # Added after the first run (see README, "Changes after pre-registration"): drop quotes that break
+  # model-free monotonicity / convexity of call prices in strike by more than this many half-spreads.
+  stale_filter: {enabled: true, half_spread_multiple: 1.0}
 
 calibration:
-  # Section 5.2: square-root SVI initial guess, then slice-by-slice SVI with a crossedness penalty.
+  # Section 5.2: square-root SVI initial guess, then slice-by-slice SVI with large penalties for calendar
+  # (crossing the previous slice) and butterfly (g < 0) arbitrage, then the Section 5.1 wing repair if needed.
   sqrt_svi_start: {rho: -0.7, eta: 1.0}
-  crossedness_penalty: 1.0e3
-  butterfly_penalty: 1.0e3
-  grid: {min: -5.0, max: 5.0, n: 2001}
+  weighting: paper            # paper = unweighted price errors (Section 5.2); spread = per-quote half-spread
+  # The paper's "big penalty", applied by continuation: re-solve with each weight in turn.
+  penalty_path: [1.0e2, 1.0e4, 1.0e6, 1.0e8, 1.0e10]
+  # Butterfly penalty on the whole range below; calendar penalty on the quoted range of the slice and its
+  # predecessor plus this margin (beyond the quotes, Section 5.3 extrapolates with SSVI instead).
+  constraint_grid: {min: -10.0, max: 10.0, n: 801}
+  calendar_margin: 0.05
+  calendar_points: 201
+  max_nfev: 2000
   bounds:
     a: [-1.0, 1.0]
     b: [1.0e-6, 5.0]
     rho: [-0.999, 0.999]
     m: [-2.0, 2.0]
     sigma: [1.0e-4, 3.0]
-  max_nfev: 4000
+  tolerance: 1.0e-12
   holdout_every: 5            # every 5th strike (sorted by log-strike) is held out in the overfitting check
 
 claims:

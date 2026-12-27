@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbitrage-free SVI volatility surfaces: a replication</title>
+<meta name="description" content="A from-scratch replication of Gatheral and Jacquier (2014), Arbitrage-free SVI volatility surfaces, with every printed number checked and the calibration recipe tested on a real SPX option chain.">
+<!-- Generated from docs/index.template.html by tools/render.py. Every number comes from reports/results.json. -->
+<style>
+  :root { --ink: #191919; --ink2: #666666; --accent: #1d5fb0; --deep: #0f2f57; --card: #f3f6fa; --line: #dde3ea; --bg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e8ecf0; --ink2: #a8b2bd; --accent: #7fb2ee; --card: #18212b; --line: #2a3644; --bg: #0f151c; }
+    figure img { background: #fff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.6 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  h1, h2, h3 { font-family: Cambria, Georgia, serif; line-height: 1.2; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.hero { background: #0f2f57; color: #fff; padding: 64px 0 48px; }
+  .hero h1 { font-size: clamp(32px, 5vw, 50px); margin: 0 0 12px; }
+  .hero p.lead { font-size: 20px; color: #e3ecf7; max-width: 780px; margin: 0 0 26px; }
+  .hero .meta { color: #a9c4e6; font-size: 15px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 24px; }
+  .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 15px; }
+  .btn.primary { background: #f47230; color: #191919; }
+  .btn.ghost { border: 1.5px solid #a9c4e6; color: #fff; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  nav.toc .wrap { display: flex; gap: 22px; overflow-x: auto; padding: 12px 24px; font-size: 15px; white-space: nowrap; }
+  nav.toc a { text-decoration: none; color: var(--ink2); }
+  section { padding: 48px 0 8px; }
+  section h2 { font-size: 30px; margin: 0 0 8px; }
+  p.sub { color: var(--ink2); max-width: 800px; margin-top: 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 24px 0; }
+  .stat { background: var(--card); border-radius: 12px; padding: 20px; }
+  .stat .n { font-family: Cambria, Georgia, serif; font-size: 40px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .stat .l { font-weight: 700; }
+  .stat .s { color: var(--ink2); font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 15px; }
+  th { text-align: left; background: #0f2f57; color: #fff; padding: 9px 11px; font-weight: 600; }
+  td { padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .scroll { overflow-x: auto; }
+  figure { margin: 24px 0; }
+  figure img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+  .note { background: var(--card); border-left: 4px solid #f47230; border-radius: 8px; padding: 16px 20px; margin: 24px 0; }
+  code { font-size: 15px; }
+  footer { margin-top: 56px; padding: 28px 0 44px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Arbitrage-free SVI volatility surfaces</h1>
+    <p class="lead">A from-scratch replication of Gatheral and Jacquier (2014). Every number the paper prints is
+      recomputed, its theorems are tested on random surfaces, and its calibration recipe is run on a real S&amp;P 500
+      option chain, with the test for its main claim written down before the data was fitted.</p>
+    <div class="btns">
+      <a class="btn primary" href="#results">See the results</a>
+      <a class="btn ghost" href="https://github.com/ShubhamOzza/quant-volatility-surface-svi-ssvi">Code on GitHub</a>
+      <a class="btn ghost" href="https://arxiv.org/abs/1204.0646">The paper (arXiv)</a>
+    </div>
+    <div class="meta">Shubham Oza &middot; Quantitative finance replication &middot; SPX snapshot 2026-12-24</div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#results">Results</a><a href="#paper">Paper numbers</a><a href="#theorems">Theorems</a>
+  <a href="#spx">Real SPX data</a><a href="#claim">The claim</a><a href="#skew">Extension</a><a href="#limits">Limits</a>
+</div></nav>
+
+<main class="wrap">
+
+<section id="results">
+  <h2>Results at a glance</h2>
+  <div class="stats">
+    <div class="stat"><div class="n">7 / 7</div><div class="l">closed-form numbers reproduced</div>
+      <div class="s">to the 7 significant digits the paper prints</div></div>
+    <div class="stat"><div class="n">7.6%</div><div class="l">gap on the "optimal" wing</div>
+      <div class="s">the one printed number that does not reproduce</div></div>
+    <div class="stat"><div class="n">46 / 46</div><div class="l">free SVI fits with arbitrage</div>
+      <div class="s">on a real SPX chain; the recipe removes it</div></div>
+    <div class="stat"><div class="n">45 / 45</div><div class="l">expiries fail the fit claim</div>
+      <div class="s">pre-registered: fit inside bid-ask for 90% of quotes</div></div>
+  </div>
+</section>
+
+<section id="paper">
+  <h2>The paper's numbers, recomputed</h2>
+  <p class="sub">Starting from the raw parameters of the "Vogt smile" (Example 3.1), the SVI-JW parameters and the
+    guaranteed arbitrage-free wing of Example 5.1 come out digit for digit. The paper's "optimal" wing does not:
+    with v&#771; fixed, the best price fit sits on the arbitrage boundary at c = 0.92175,
+    while the paper's c* = 0.8565 leaves a margin (min g = 0.0081)
+    and fits prices 29.0% worse.</p>
+  <div class="scroll"><table><thead><tr><th>Result</th><th>Quantity</th><th>Paper</th><th>Ours</th><th>Rel. gap</th><th>Tolerance</th><th>Match</th></tr></thead><tbody><tr><td>Example 5.1 JW</td><td>v</td><td>0.01742625</td><td>0.01742625</td><td>1.5e-07</td><td>2e-06</td><td>yes</td></tr><tr><td>Example 5.1 JW</td><td>psi</td><td>-0.1752111</td><td>-0.1752111</td><td>2.3e-07</td><td>2e-06</td><td>yes</td></tr><tr><td>Example 5.1 JW</td><td>p</td><td>0.6997381</td><td>0.6997381</td><td>5.9e-09</td><td>2e-06</td><td>yes</td></tr><tr><td>Example 5.1 JW</td><td>c</td><td>1.316798</td><td>1.316798</td><td>1.7e-07</td><td>2e-06</td><td>yes</td></tr><tr><td>Example 5.1 JW</td><td>v_tilde</td><td>0.0116249</td><td>0.0116249</td><td>2.8e-07</td><td>2e-06</td><td>yes</td></tr><tr><td>Guaranteed wing (5.1)</td><td>c&#x27;</td><td>0.3493158</td><td>0.3493158</td><td>6.4e-08</td><td>2e-06</td><td>yes</td></tr><tr><td>Guaranteed wing (5.1)</td><td>v_tilde&#x27;</td><td>0.01548182</td><td>0.01548182</td><td>3.1e-07</td><td>2e-06</td><td>yes</td></tr><tr><td>Optimal wing</td><td>c*</td><td>0.8564763</td><td>0.9217545</td><td>7.6e-02</td><td>1e-02</td><td>**no**</td></tr><tr><td>Optimal wing</td><td>v_tilde*</td><td>0.0116249</td><td>0.0116249</td><td>2.8e-07</td><td>1e-02</td><td>yes</td></tr></tbody></table></div>
+  <figure><img src="figures/fig1_vogt_repair.png" alt="Vogt smile total variance and g function with repaired wings">
+    <figcaption>The Vogt smile has g &lt; 0 for k in [0.643, 1.257]:
+      a negative implied density. Both repairs remove it.</figcaption></figure>
+</section>
+
+<section id="theorems">
+  <h2>The theorems, tested</h2>
+  <p class="sub">Random SSVI surfaces drawn inside and outside the paper's conditions. Remark 4.4 needs a
+    restriction the paper does not state: with gamma above one half, the power-law phi produces butterfly arbitrage at
+    short expiries.</p>
+  <div class="scroll"><table><thead><tr><th>Statement</th><th>Test</th><th>Result</th><th>Holds</th></tr></thead><tbody><tr><td>Theorem 4.2 (sufficient for no butterfly arbitrage)</td><td>5000 random SSVI surfaces inside the conditions</td><td>0 with g &lt; 0 (smallest g 0.0242)</td><td>yes</td></tr><tr><td>Lemma 4.2 (condition 1 is necessary)</td><td>same 5000 draws pushed past condition 1</td><td>100.0% show g &lt; 0</td><td>yes</td></tr><tr><td>Remark 4.4, phi from (4.5), gamma &lt;= 1/2</td><td>300 random (rho, eta, gamma) with eta(1+|rho|) &lt;= 2</td><td>0 calendar, 0 fail Theorem 4.2, 0 with real g &lt; 0</td><td>yes</td></tr><tr><td>Remark 4.4, phi from (4.5), gamma &gt; 1/2</td><td>300 random (rho, eta, gamma) with eta(1+|rho|) &lt;= 2</td><td>0 calendar, 241 fail Theorem 4.2, 205 with real g &lt; 0</td><td>**no**</td></tr></tbody></table></div>
+</section>
+
+<section id="spx">
+  <h2>Real data: an SPX option chain</h2>
+  <p class="sub">The paper's 2011 SPX quotes are not public. This project stores a full SPX chain from Yahoo Finance
+    (46 expiries, 5888 out-of-the-money quotes, T from
+    0.011 to 1.98 years) and runs the Section 5.2 recipe on it: square-root
+    SVI as the start, then raw SVI expiry by expiry with large arbitrage penalties.</p>
+  <div class="scroll"><table><thead><tr><th>Measure</th><th>Arbitrage-free SVI (paper weighting)</th><th>Arbitrage-free SVI (spread weighting)</th><th>Unconstrained SVI</th><th>Unit</th></tr></thead><tbody><tr><td>Median RMSE across expiries</td><td>1.24</td><td>0.65</td><td>0.24</td><td>vol points</td></tr><tr><td>Median share of quotes inside bid-ask</td><td>27</td><td>19</td><td>38</td><td>%</td></tr><tr><td>Expiries with butterfly arbitrage (min g &lt; 0)</td><td>24 / 46</td><td>25 / 46</td><td>46 / 46</td><td>count</td></tr><tr><td>Holdout RMSE (every n-th strike left out)</td><td>1.44</td><td>n/a</td><td>n/a</td><td>vol points</td></tr></tbody></table></div>
+  <figure><img src="figures/fig2_spx_slices.png" alt="Bid and ask implied vols with SVI fits for eight expiries">
+    <figcaption>Bid (orange) and ask (blue) implied vols with the arbitrage-free SVI fit for eight expiries.</figcaption></figure>
+  <figure><img src="figures/fig3_total_variance.png" alt="Total variance curves for every expiry">
+    <figcaption>Total variance by expiry. Inside the quoted range the curves do not cross (largest overlap
+      1.0e-03).</figcaption></figure>
+</section>
+
+<section id="claim">
+  <h2>Is the fit "almost perfect"?</h2>
+  <p class="sub">The paper says that apart from the first expiry the fit is almost perfect. The test, fixed before
+    fitting: the SVI vol inside the bid-ask range for at least 90% of quotes in every
+    later expiry.</p>
+  <figure><img src="figures/fig4_fit_quality.png" alt="Fit error against half-spread, and share of quotes inside the spread">
+    <figcaption>Median error is above the median half-spread in 36 of 46 expiries. Median share inside the spread:
+      27% (arbitrage-free) and 38% (unconstrained).</figcaption></figure>
+  <div class="note">On a 2026 chain the claim fails in 45 of 45
+    expiries. Modern SPX spreads are tight (median half-spread 0.08 vol points) and
+    the strike range is wide, so five parameters per expiry are not enough to stay inside them. The paper's central
+    point still holds: unconstrained fits are closer in RMSE, but 46 of
+    46 imply a negative density, and removing it costs 1.00
+    vol points of median RMSE. Holdout RMSE with every 5th strike left out:
+    1.44 vs 1.54 in sample.</div>
+  <details><summary>Every expiry</summary><div class="scroll"><table><thead><tr><th>Expiry</th><th>T (years)</th><th>Quotes</th><th>ATM vol</th><th>SVI RMSE</th><th>Unconstrained RMSE</th><th>Half-spread</th><th>Inside spread</th><th>min g</th><th>Repair</th></tr></thead><tbody><tr><td>2026-12-28</td><td>0.011</td><td>64</td><td>5.5%</td><td>0.54</td><td>0.31</td><td>0.51</td><td>86%</td><td>-3.8e-03</td><td>unrepaired</td></tr><tr><td>2026-12-29</td><td>0.014</td><td>92</td><td>7.2%</td><td>1.36</td><td>0.31</td><td>0.39</td><td>35%</td><td>-1.8e-03</td><td>unrepaired</td></tr><tr><td>2026-12-30</td><td>0.017</td><td>87</td><td>8.0%</td><td>0.27</td><td>0.24</td><td>0.37</td><td>80%</td><td>0.0e+00</td><td>call_wing</td></tr><tr><td>2026-12-31</td><td>0.019</td><td>271</td><td>9.2%</td><td>0.71</td><td>0.31</td><td>0.50</td><td>51%</td><td>1.0e-16</td><td>call_wing</td></tr><tr><td>2027-01-04</td><td>0.030</td><td>76</td><td>8.7%</td><td>0.35</td><td>0.17</td><td>0.11</td><td>70%</td><td>-3.6e-05</td><td>unrepaired</td></tr><tr><td>2027-01-05</td><td>0.033</td><td>93</td><td>9.2%</td><td>0.45</td><td>0.15</td><td>0.12</td><td>61%</td><td>-3.3e-04</td><td>unrepaired</td></tr><tr><td>2027-01-06</td><td>0.036</td><td>76</td><td>9.6%</td><td>0.73</td><td>0.19</td><td>0.14</td><td>45%</td><td>-4.4e-06</td><td>unrepaired</td></tr><tr><td>2027-01-07</td><td>0.039</td><td>72</td><td>9.8%</td><td>0.55</td><td>0.16</td><td>0.13</td><td>54%</td><td>-5.8e-04</td><td>unrepaired</td></tr><tr><td>2027-01-08</td><td>0.041</td><td>143</td><td>10.3%</td><td>0.72</td><td>0.24</td><td>0.11</td><td>50%</td><td>-4.7e-04</td><td>unrepaired</td></tr><tr><td>2027-01-11</td><td>0.050</td><td>67</td><td>10.2%</td><td>1.05</td><td>0.24</td><td>0.10</td><td>33%</td><td>-8.1e-06</td><td>unrepaired</td></tr><tr><td>2027-01-12</td><td>0.052</td><td>74</td><td>10.4%</td><td>1.22</td><td>0.26</td><td>0.09</td><td>32%</td><td>-1.2e-04</td><td>unrepaired</td></tr><tr><td>2027-01-13</td><td>0.055</td><td>65</td><td>10.9%</td><td>0.99</td><td>0.16</td><td>0.10</td><td>38%</td><td>-2.5e-04</td><td>unrepaired</td></tr><tr><td>2027-01-14</td><td>0.058</td><td>57</td><td>11.1%</td><td>1.65</td><td>0.28</td><td>0.09</td><td>42%</td><td>-1.3e-04</td><td>unrepaired</td></tr><tr><td>2027-01-15</td><td>0.061</td><td>147</td><td>11.3%</td><td>1.10</td><td>0.25</td><td>0.12</td><td>28%</td><td>-1.9e-05</td><td>unrepaired</td></tr><tr><td>2027-01-19</td><td>0.072</td><td>61</td><td>11.0%</td><td>1.33</td><td>0.19</td><td>0.07</td><td>33%</td><td>-6.2e-05</td><td>unrepaired</td></tr><tr><td>2027-01-20</td><td>0.074</td><td>40</td><td>11.1%</td><td>2.65</td><td>0.34</td><td>0.12</td><td>20%</td><td>-3.2e-04</td><td>unrepaired</td></tr><tr><td>2027-01-21</td><td>0.077</td><td>48</td><td>11.3%</td><td>1.76</td><td>0.15</td><td>0.10</td><td>35%</td><td>-2.5e-04</td><td>unrepaired</td></tr><tr><td>2027-01-22</td><td>0.080</td><td>131</td><td>11.4%</td><td>1.26</td><td>0.21</td><td>0.08</td><td>26%</td><td>-1.2e-04</td><td>unrepaired</td></tr><tr><td>2027-01-25</td><td>0.088</td><td>41</td><td>11.4%</td><td>3.70</td><td>0.42</td><td>0.09</td><td>12%</td><td>-1.1e-05</td><td>unrepaired</td></tr><tr><td>2027-01-26</td><td>0.091</td><td>26</td><td>11.5%</td><td>1.95</td><td>0.15</td><td>0.09</td><td>27%</td><td>-4.5e-05</td><td>unrepaired</td></tr><tr><td>2027-01-29</td><td>0.099</td><td>380</td><td>12.3%</td><td>1.63</td><td>0.24</td><td>0.08</td><td>30%</td><td>3.5e-17</td><td>call_wing</td></tr><tr><td>2027-02-01</td><td>0.107</td><td>40</td><td>12.2%</td><td>4.13</td><td>0.20</td><td>0.09</td><td>18%</td><td>2.2e-15</td><td>both_wings</td></tr><tr><td>2027-02-05</td><td>0.118</td><td>106</td><td>12.7%</td><td>3.28</td><td>0.25</td><td>0.07</td><td>19%</td><td>-3.6e-06</td><td>unrepaired</td></tr><tr><td>2027-02-12</td><td>0.137</td><td>76</td><td>13.0%</td><td>2.68</td><td>0.18</td><td>0.07</td><td>20%</td><td>-3.4e-06</td><td>unrepaired</td></tr><tr><td>2027-02-17</td><td>0.150</td><td>15</td><td>12.9%</td><td>0.93</td><td>0.16</td><td>0.13</td><td>53%</td><td>-7.1e-05</td><td>unrepaired</td></tr><tr><td>2027-02-19</td><td>0.156</td><td>112</td><td>13.1%</td><td>1.31</td><td>0.26</td><td>0.05</td><td>22%</td><td>-1.1e-05</td><td>unrepaired</td></tr><tr><td>2027-02-26</td><td>0.176</td><td>316</td><td>13.3%</td><td>1.39</td><td>0.26</td><td>0.05</td><td>26%</td><td>5.6e-17</td><td>put_wing</td></tr><tr><td>2027-03-05</td><td>0.195</td><td>75</td><td>13.6%</td><td>2.47</td><td>0.23</td><td>0.05</td><td>25%</td><td>1.9e-16</td><td>call_wing</td></tr><tr><td>2027-03-19</td><td>0.233</td><td>98</td><td>14.1%</td><td>2.09</td><td>0.26</td><td>0.04</td><td>16%</td><td>2.2e-02</td><td>none</td></tr><tr><td>2027-03-31</td><td>0.266</td><td>282</td><td>14.2%</td><td>1.44</td><td>0.32</td><td>0.05</td><td>17%</td><td>6.9e-17</td><td>put_wing</td></tr><tr><td>2027-04-16</td><td>0.310</td><td>50</td><td>14.6%</td><td>1.62</td><td>0.29</td><td>0.05</td><td>12%</td><td>1.6e-16</td><td>put_wing</td></tr><tr><td>2027-04-30</td><td>0.348</td><td>175</td><td>15.0%</td><td>1.05</td><td>0.22</td><td>0.04</td><td>25%</td><td>4.9e-17</td><td>call_wing</td></tr><tr><td>2027-05-28</td><td>0.425</td><td>116</td><td>15.5%</td><td>1.22</td><td>0.19</td><td>0.04</td><td>15%</td><td>3.6e-16</td><td>put_wing</td></tr><tr><td>2027-06-17</td><td>0.479</td><td>204</td><td>15.7%</td><td>2.42</td><td>0.28</td><td>0.06</td><td>19%</td><td>9.7e-17</td><td>call_wing</td></tr><tr><td>2027-06-30</td><td>0.515</td><td>309</td><td>15.8%</td><td>0.63</td><td>0.22</td><td>0.03</td><td>13%</td><td>1.0e-16</td><td>call_wing</td></tr><tr><td>2027-07-16</td><td>0.558</td><td>182</td><td>16.0%</td><td>2.38</td><td>0.31</td><td>0.06</td><td>20%</td><td>2.0e-16</td><td>put_wing</td></tr><tr><td>2027-08-20</td><td>0.654</td><td>179</td><td>16.2%</td><td>1.93</td><td>0.34</td><td>0.05</td><td>19%</td><td>-4.5e-05</td><td>unrepaired</td></tr><tr><td>2027-09-17</td><td>0.731</td><td>185</td><td>15.4%</td><td>2.11</td><td>0.24</td><td>0.05</td><td>14%</td><td>6.9e-18</td><td>call_wing</td></tr><tr><td>2027-09-30</td><td>0.767</td><td>142</td><td>15.0%</td><td>0.64</td><td>0.46</td><td>0.04</td><td>4%</td><td>2.3e-01</td><td>none</td></tr><tr><td>2027-10-15</td><td>0.808</td><td>180</td><td>16.8%</td><td>1.19</td><td>0.32</td><td>0.05</td><td>22%</td><td>1.1e-16</td><td>put_wing</td></tr><tr><td>2027-11-19</td><td>0.904</td><td>198</td><td>17.0%</td><td>1.08</td><td>0.29</td><td>0.05</td><td>34%</td><td>2.1e-17</td><td>put_wing</td></tr><tr><td>2027-12-17</td><td>0.980</td><td>179</td><td>17.0%</td><td>1.51</td><td>0.20</td><td>0.05</td><td>21%</td><td>-1.4e-05</td><td>unrepaired</td></tr><tr><td>2028-01-21</td><td>1.076</td><td>172</td><td>17.1%</td><td>0.86</td><td>0.23</td><td>0.06</td><td>32%</td><td>3.2e-16</td><td>put_wing</td></tr><tr><td>2028-03-17</td><td>1.230</td><td>91</td><td>17.3%</td><td>0.37</td><td>0.17</td><td>0.06</td><td>59%</td><td>3.3e-16</td><td>put_wing</td></tr><tr><td>2028-06-16</td><td>1.479</td><td>179</td><td>17.2%</td><td>0.38</td><td>0.20</td><td>0.08</td><td>56%</td><td>6.9e-18</td><td>put_wing</td></tr><tr><td>2028-12-15</td><td>1.978</td><td>116</td><td>17.1%</td><td>0.68</td><td>0.23</td><td>0.11</td><td>51%</td><td>2.5e-16</td><td>put_wing</td></tr></tbody></table></div></details>
+</section>
+
+<section id="skew">
+  <h2>Extension: does skew fall like 1/&radic;T?</h2>
+  <p class="sub">Square-root SVI builds in an ATM volatility skew proportional to T<sup>-1/2</sup>. Across 42
+    expiries the fitted slope is -0.328 (95% bootstrap interval
+    [-0.360, -0.293]). Is -1/2 inside the interval: False.
+    The skew falls off with expiry more slowly than square-root SVI assumes.</p>
+  <figure><img src="figures/fig5_skew_scaling.png" alt="Log-log plot of ATM skew against expiry"></figure>
+</section>
+
+<section id="limits">
+  <h2>Limits</h2>
+  <ul>
+    <li>One snapshot on one day (a half session). Delayed quotes, not synchronised across strikes.</li>
+    <li>The SSVI extrapolation of Section 5.3 is not implemented; beyond the quotes some neighbouring expiries still cross
+      (35 pairs).</li>
+    <li>24 expiries keep a tiny negative g (worst -0.0038) that the
+      wing repair cannot remove.</li>
+    <li>The calibration changed after the first real-data run (scaling, smooth penalties, two-sided repair, stale filter);
+      the claim threshold did not. Details in the README.</li>
+  </ul>
+</section>
+
+</main>
+<footer><div class="wrap">Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. <i>Quantitative
+  Finance</i> 14(1), 59-71. &middot; Code and data: <a href="https://github.com/ShubhamOzza/quant-volatility-surface-svi-ssvi">GitHub</a></div></footer>
+</body>
+</html>

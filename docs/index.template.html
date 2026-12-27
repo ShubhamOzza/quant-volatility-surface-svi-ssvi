@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbitrage-free SVI volatility surfaces: a replication</title>
+<meta name="description" content="A from-scratch replication of Gatheral and Jacquier (2014), Arbitrage-free SVI volatility surfaces, with every printed number checked and the calibration recipe tested on a real SPX option chain.">
+<!-- Generated from docs/index.template.html by tools/render.py. Every number comes from reports/results.json. -->
+<style>
+  :root { --ink: #191919; --ink2: #666666; --accent: #1d5fb0; --deep: #0f2f57; --card: #f3f6fa; --line: #dde3ea; --bg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e8ecf0; --ink2: #a8b2bd; --accent: #7fb2ee; --card: #18212b; --line: #2a3644; --bg: #0f151c; }
+    figure img { background: #fff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.6 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  h1, h2, h3 { font-family: Cambria, Georgia, serif; line-height: 1.2; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.hero { background: #0f2f57; color: #fff; padding: 64px 0 48px; }
+  .hero h1 { font-size: clamp(32px, 5vw, 50px); margin: 0 0 12px; }
+  .hero p.lead { font-size: 20px; color: #e3ecf7; max-width: 780px; margin: 0 0 26px; }
+  .hero .meta { color: #a9c4e6; font-size: 15px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 24px; }
+  .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 15px; }
+  .btn.primary { background: #f47230; color: #191919; }
+  .btn.ghost { border: 1.5px solid #a9c4e6; color: #fff; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  nav.toc .wrap { display: flex; gap: 22px; overflow-x: auto; padding: 12px 24px; font-size: 15px; white-space: nowrap; }
+  nav.toc a { text-decoration: none; color: var(--ink2); }
+  section { padding: 48px 0 8px; }
+  section h2 { font-size: 30px; margin: 0 0 8px; }
+  p.sub { color: var(--ink2); max-width: 800px; margin-top: 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 24px 0; }
+  .stat { background: var(--card); border-radius: 12px; padding: 20px; }
+  .stat .n { font-family: Cambria, Georgia, serif; font-size: 40px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .stat .l { font-weight: 700; }
+  .stat .s { color: var(--ink2); font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 15px; }
+  th { text-align: left; background: #0f2f57; color: #fff; padding: 9px 11px; font-weight: 600; }
+  td { padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .scroll { overflow-x: auto; }
+  figure { margin: 24px 0; }
+  figure img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+  .note { background: var(--card); border-left: 4px solid #f47230; border-radius: 8px; padding: 16px 20px; margin: 24px 0; }
+  code { font-size: 15px; }
+  footer { margin-top: 56px; padding: 28px 0 44px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Arbitrage-free SVI volatility surfaces</h1>
+    <p class="lead">A from-scratch replication of Gatheral and Jacquier (2014). Every number the paper prints is
+      recomputed, its theorems are tested on random surfaces, and its calibration recipe is run on a real S&amp;P 500
+      option chain, with the test for its main claim written down before the data was fitted.</p>
+    <div class="btns">
+      <a class="btn primary" href="#results">See the results</a>
+      <a class="btn ghost" href="{{config.project.repo}}">Code on GitHub</a>
+      <a class="btn ghost" href="{{config.paper.url}}">The paper (arXiv)</a>
+    </div>
+    <div class="meta">Shubham Oza &middot; Quantitative finance replication &middot; SPX snapshot {{results.snapshot.spot_date}}</div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#results">Results</a><a href="#paper">Paper numbers</a><a href="#theorems">Theorems</a>
+  <a href="#spx">Real SPX data</a><a href="#claim">The claim</a><a href="#skew">Extension</a><a href="#limits">Limits</a>
+</div></nav>
+
+<main class="wrap">
+
+<section id="results">
+  <h2>Results at a glance</h2>
+  <div class="stats">
+    <div class="stat"><div class="n">{{results.n_exact_match}} / {{results.n_exact}}</div><div class="l">closed-form numbers reproduced</div>
+      <div class="s">to the 7 significant digits the paper prints</div></div>
+    <div class="stat"><div class="n">{{results.optimal_c_rel_gap:.1%}}</div><div class="l">gap on the "optimal" wing</div>
+      <div class="s">the one printed number that does not reproduce</div></div>
+    <div class="stat"><div class="n">{{results.real.n_free_with_arbitrage}} / {{results.real.n_expiries}}</div><div class="l">free SVI fits with arbitrage</div>
+      <div class="s">on a real SPX chain; the recipe removes it</div></div>
+    <div class="stat"><div class="n">{{results.real.claim.n_rest_failing}} / {{results.real.claim.n_rest}}</div><div class="l">expiries fail the fit claim</div>
+      <div class="s">pre-registered: fit inside bid-ask for {{results.real.claim.threshold:.0%}} of quotes</div></div>
+  </div>
+</section>
+
+<section id="paper">
+  <h2>The paper's numbers, recomputed</h2>
+  <p class="sub">Starting from the raw parameters of the "Vogt smile" (Example 3.1), the SVI-JW parameters and the
+    guaranteed arbitrage-free wing of Example 5.1 come out digit for digit. The paper's "optimal" wing does not:
+    with v&#771; fixed, the best price fit sits on the arbitrage boundary at c = {{results.replication.optimal_boundary.c:.5f}},
+    while the paper's c* = {{targets.example51_optimal.c}} leaves a margin (min g = {{results.replication.paper_optimal_min_g:.4f}})
+    and fits prices {{results.replication.paper_sse_excess_pct:.1f}}% worse.</p>
+  <div class="scroll">{{htmltable:replication}}</div>
+  <figure><img src="figures/fig1_vogt_repair.png" alt="Vogt smile total variance and g function with repaired wings">
+    <figcaption>The Vogt smile has g &lt; 0 for k in [{{results.replication.vogt.negative_region.0:.3f}}, {{results.replication.vogt.negative_region.1:.3f}}]:
+      a negative implied density. Both repairs remove it.</figcaption></figure>
+</section>
+
+<section id="theorems">
+  <h2>The theorems, tested</h2>
+  <p class="sub">Random SSVI surfaces drawn inside and outside the paper's conditions. Remark 4.4 needs a
+    restriction the paper does not state: with gamma above one half, the power-law phi produces butterfly arbitrage at
+    short expiries.</p>
+  <div class="scroll">{{htmltable:theorems}}</div>
+</section>
+
+<section id="spx">
+  <h2>Real data: an SPX option chain</h2>
+  <p class="sub">The paper's 2011 SPX quotes are not public. This project stores a full SPX chain from Yahoo Finance
+    ({{results.real.n_expiries}} expiries, {{results.real.n_quotes}} out-of-the-money quotes, T from
+    {{results.real.T_min:.3f}} to {{results.real.T_max:.2f}} years) and runs the Section 5.2 recipe on it: square-root
+    SVI as the start, then raw SVI expiry by expiry with large arbitrage penalties.</p>
+  <div class="scroll">{{htmltable:summary}}</div>
+  <figure><img src="figures/fig2_spx_slices.png" alt="Bid and ask implied vols with SVI fits for eight expiries">
+    <figcaption>Bid (orange) and ask (blue) implied vols with the arbitrage-free SVI fit for eight expiries.</figcaption></figure>
+  <figure><img src="figures/fig3_total_variance.png" alt="Total variance curves for every expiry">
+    <figcaption>Total variance by expiry. Inside the quoted range the curves do not cross (largest overlap
+      {{results.real.max_calendar_gap_quoted:.1e}}).</figcaption></figure>
+</section>
+
+<section id="claim">
+  <h2>Is the fit "almost perfect"?</h2>
+  <p class="sub">The paper says that apart from the first expiry the fit is almost perfect. The test, fixed before
+    fitting: the SVI vol inside the bid-ask range for at least {{results.real.claim.threshold:.0%}} of quotes in every
+    later expiry.</p>
+  <figure><img src="figures/fig4_fit_quality.png" alt="Fit error against half-spread, and share of quotes inside the spread">
+    <figcaption>Median error is above the median half-spread in {{results.real.n_err_above_half_spread}} of {{results.real.n_expiries}} expiries. Median share inside the spread:
+      {{results.real.svi_within_median:.0%}} (arbitrage-free) and {{results.real.free_within_median:.0%}} (unconstrained).</figcaption></figure>
+  <div class="note">On a 2026 chain the claim fails in {{results.real.claim.n_rest_failing}} of {{results.real.claim.n_rest}}
+    expiries. Modern SPX spreads are tight (median half-spread {{results.real.half_spread_median:.2f}} vol points) and
+    the strike range is wide, so five parameters per expiry are not enough to stay inside them. The paper's central
+    point still holds: unconstrained fits are closer in RMSE, but {{results.real.n_free_with_arbitrage}} of
+    {{results.real.n_expiries}} imply a negative density, and removing it costs {{results.real.rmse_cost_median:.2f}}
+    vol points of median RMSE. Holdout RMSE with every {{results.real.holdout.every}}th strike left out:
+    {{results.real.holdout.svi.holdout_rmse:.2f}} vs {{results.real.holdout.svi.in_sample_rmse:.2f}} in sample.</div>
+  <details><summary>Every expiry</summary><div class="scroll">{{htmltable:expiries}}</div></details>
+</section>
+
+<section id="skew">
+  <h2>Extension: does skew fall like 1/&radic;T?</h2>
+  <p class="sub">Square-root SVI builds in an ATM volatility skew proportional to T<sup>-1/2</sup>. Across {{results.real.skew.n_expiries}}
+    expiries the fitted slope is {{results.real.skew.slope:.3f}} ({{config.extension.ci_level:.0%}} bootstrap interval
+    [{{results.real.skew.ci_low:.3f}}, {{results.real.skew.ci_high:.3f}}]). Is -1/2 inside the interval: {{results.real.skew.sqrt_svi_inside_ci}}.
+    The skew falls off with expiry more slowly than square-root SVI assumes.</p>
+  <figure><img src="figures/fig5_skew_scaling.png" alt="Log-log plot of ATM skew against expiry"></figure>
+</section>
+
+<section id="limits">
+  <h2>Limits</h2>
+  <ul>
+    <li>One snapshot on one day (a half session). Delayed quotes, not synchronised across strikes.</li>
+    <li>The SSVI extrapolation of Section 5.3 is not implemented; beyond the quotes some neighbouring expiries still cross
+      ({{results.real.n_crossed_full_line}} pairs).</li>
+    <li>{{results.real.repairs.unrepaired}} expiries keep a tiny negative g (worst {{results.real.svi_min_g_worst:.4f}}) that the
+      wing repair cannot remove.</li>
+    <li>The calibration changed after the first real-data run (scaling, smooth penalties, two-sided repair, stale filter);
+      the claim threshold did not. Details in the README.</li>
+  </ul>
+</section>
+
+</main>
+<footer><div class="wrap">Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. <i>Quantitative
+  Finance</i> 14(1), 59-71. &middot; Code and data: <a href="{{config.project.repo}}">GitHub</a></div></footer>
+</body>
+</html>

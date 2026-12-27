@@ -117,6 +117,34 @@ def forward_given_discount(g: pd.DataFrame, D: float, n: int) -> float:
     return float(np.median(near.index.to_numpy(dtype=float) + (near["c"] - near["p"]).to_numpy() / D))
 
 
+def stale_quote_mask(otm: pd.DataFrame, tol_mult: float) -> np.ndarray:
+    """Model-free filter: flag quotes that break monotonicity or convexity of call prices in strike.
+
+    Puts are turned into call prices by put-call parity in forward units (c = p + 1 - K/F). A quote is a
+    violator when its mid sits more than tol_mult half-spreads above the chord of its neighbours or outside the
+    monotone band. The worst violator is removed and the check repeated, so one stale quote does not take its
+    neighbours with it. Returns True for quotes to drop.
+    """
+    o = otm.sort_values("k")
+    x = np.exp(o["k"].to_numpy())
+    half = ((o["ask"] - o["bid"]) / 2 / (o["D"] * o["F"])).to_numpy() * tol_mult
+    c = o["price"].to_numpy() + np.where(o["type"].to_numpy() == "put", 1 - x, 0.0)
+    keep = np.ones(len(o), bool)
+    while keep.sum() >= 3:
+        idx = np.nonzero(keep)[0]
+        xi, ci, hi = x[idx], c[idx], half[idx]
+        chord = ci[:-2] + (ci[2:] - ci[:-2]) * (xi[1:-1] - xi[:-2]) / (xi[2:] - xi[:-2])
+        convex_v = ci[1:-1] - chord - hi[1:-1]
+        mono_v = np.maximum(ci[1:-1] - ci[:-2] - hi[1:-1], ci[2:] - ci[1:-1] - hi[1:-1])
+        v = np.maximum(convex_v, mono_v)
+        if v.max() <= 0:
+            break
+        keep[idx[1 + int(np.argmax(v))]] = False
+    out = np.zeros(len(otm), bool)
+    out[otm.index.get_indexer(o.index[~keep])] = True
+    return out
+
+
 def build_panel(snap: pd.DataFrame, meta: dict, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Out-of-the-money quotes with bid / mid / ask implied vols, one row per expiry (T, F, D), and the rate curve."""
     f = cfg["filters"]
@@ -157,13 +185,17 @@ def build_panel(snap: pd.DataFrame, meta: dict, cfg: dict) -> tuple[pd.DataFrame
             otm[f"w_{col}"] = [implied_total_variance(px / (D * F), k, typ == "call", (lo_v**2 * T, hi_v**2 * T))
                                for px, k, typ in zip(otm[col], otm["k"], otm["type"])]
         otm = otm[np.isfinite(otm["w_mid"])]
+        otm = otm.assign(T=T, F=F, D=D, price=otm["mid"] / (D * F))
+        n_before = len(otm)
+        if f["stale_filter"]["enabled"]:
+            otm = otm[~stale_quote_mask(otm, f["stale_filter"]["half_spread_multiple"])]
         if len(otm) < f["min_quotes_per_expiry"]:
             continue
-        otm = otm.assign(T=T, F=F, D=D, price=otm["mid"] / (D * F))
         for col in ("bid", "mid", "ask"):
             otm[f"iv_{col}"] = np.sqrt(otm[f"w_{col}"] / T)
         rows.append(otm)
-        expiries.append({"expiry": exp, "root": root, "T": T, "F": F, "D": D, "n_quotes": int(len(otm))})
+        expiries.append({"expiry": exp, "root": root, "T": T, "F": F, "D": D, "n_quotes": int(len(otm)),
+                         "n_stale_dropped": int(n_before - len(otm))})
     panel = pd.concat(rows, ignore_index=True).sort_values(["T", "k"]).reset_index(drop=True)
     exp_df = pd.DataFrame(expiries).sort_values("T").reset_index(drop=True)
     exp_df = exp_df.merge(pts.rename(columns={"r": "r_parity"})[["expiry", "r_parity"]], on="expiry", how="left")

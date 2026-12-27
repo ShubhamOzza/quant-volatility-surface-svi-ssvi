@@ -21,12 +21,18 @@ def slice_metrics(sl: pd.DataFrame, p: RawSVI) -> dict:
             "within_spread_share": float(np.mean(inside))}
 
 
+def quoted_calendar_gap(sl1: pd.DataFrame, sl2: pd.DataFrame, p1: RawSVI, p2: RawSVI, n: int = 401) -> float:
+    """Largest amount by which the shorter slice sits above the longer one inside their quoted log-strikes."""
+    k = np.linspace(min(sl1["k"].min(), sl2["k"].min()), max(sl1["k"].max(), sl2["k"].max()), n)
+    return float(max(0.0, np.max(p1.w(k) - p2.w(k))))
+
+
 def evaluate(panel: pd.DataFrame, expiries: pd.DataFrame, fit: dict, cfg: dict) -> pd.DataFrame:
     k_check = grid(cfg["replication"]["check_grid"])
     slices = [g.sort_values("k") for _, g in panel.groupby("T", sort=True)]
     rows = []
-    for i, (sl, p, s0) in enumerate(zip(slices, fit["svi_slices"], fit["ssvi_slices"])):
-        m_svi, m_ssvi = slice_metrics(sl, p), slice_metrics(sl, s0)
+    for i, (sl, p, s0, pf) in enumerate(zip(slices, fit["svi_slices"], fit["ssvi_slices"], fit["free_slices"])):
+        m_svi, m_ssvi, m_free = slice_metrics(sl, p), slice_metrics(sl, s0), slice_metrics(sl, pf)
         j = raw_to_jw(p, sl["T"].iloc[0])
         rows.append({"expiry": expiries.loc[i, "expiry"], "T": float(sl["T"].iloc[0]), "n_quotes": int(len(sl)),
                      "atm_vol": float(np.sqrt(fit["theta"][i] / sl["T"].iloc[0])),
@@ -34,10 +40,17 @@ def evaluate(panel: pd.DataFrame, expiries: pd.DataFrame, fit: dict, cfg: dict) 
                      "svi_median_abs_err": m_svi["median_abs_err_vol_pts"],
                      "half_spread": m_svi["median_half_spread_vol_pts"],
                      "ssvi_rmse": m_ssvi["rmse_vol_pts"], "ssvi_within_spread": m_ssvi["within_spread_share"],
+                     "free_rmse": m_free["rmse_vol_pts"], "free_within_spread": m_free["within_spread_share"],
+                     "free_min_g": min_g(pf, k_check)[0],
                      "min_g": min_g(p, k_check)[0], "right_wing_ok": right_wing_ok(p),
                      "crossedness_next": (crossedness(p, fit["svi_slices"][i + 1], k_check)
                                           if i + 1 < len(slices) else 0.0),
-                     "jw_psi": j.psi, "jw_p": j.p, "jw_c": j.c})
+                     "calendar_gap_quoted": (quoted_calendar_gap(sl, slices[i + 1], p, fit["svi_slices"][i + 1])
+                                             if i + 1 < len(slices) else 0.0),
+                     "repair": fit["repairs"][i],
+                     "jw_psi": j.psi, "jw_p": j.p, "jw_c": j.c,
+                     # psi_t = w'(0) / (2 sqrt(w)) is the vol skew scaled by sqrt(t): d sigma / dk at k = 0 = psi_t / sqrt(t)
+                     "atm_vol_skew": j.psi / np.sqrt(sl["T"].iloc[0])})
     return pd.DataFrame(rows)
 
 
@@ -76,13 +89,14 @@ def holdout_check(panel: pd.DataFrame, cfg: dict) -> dict:
 
 
 def skew_scaling(per_slice: pd.DataFrame, cfg: dict) -> dict:
-    """Extension: slope of log|ATM vol skew| on log T. Square-root SVI implies exactly -1/2.
+    """Extension: slope of log|d sigma / dk at k = 0| on log T. Square-root SVI implies exactly -1/2
+    (its ATM vol skew is rho eta / (2 sqrt(T))).
 
     Bootstrap over expiries (resampling whole slices) gives the confidence interval.
     """
     e = cfg["extension"]
-    d = per_slice[(per_slice["T"] >= e["skew_min_years"]) & (per_slice["jw_psi"] < 0)]
-    x, y = np.log(d["T"].to_numpy()), np.log(-d["jw_psi"].to_numpy())
+    d = per_slice[(per_slice["T"] >= e["skew_min_years"]) & (per_slice["atm_vol_skew"] < 0)]
+    x, y = np.log(d["T"].to_numpy()), np.log(-d["atm_vol_skew"].to_numpy())
     slope = float(np.polyfit(x, y, 1)[0])
     rng = np.random.default_rng(e["bootstrap"]["seed"])
     boots = []

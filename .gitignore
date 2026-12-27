@@ -8,3 +8,4 @@
 # local only, not part of the repo
 _archive_old_version/
 paper/*.pdf
+reports/.cache.pkl

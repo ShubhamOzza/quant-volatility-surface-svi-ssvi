@@ -1,0 +1,964 @@
+{
+  "generated_by": "python -m svi.run_all",
+  "snapshot": {
+    "source": "Yahoo Finance via yfinance",
+    "underlying": "^SPX",
+    "retrieved_utc": "2026-12-27T07:25:22+00:00",
+    "last_trade_utc": "2026-12-24T18:14:59+00:00",
+    "spot_close": 7430.93017578125,
+    "spot_date": "2026-12-24",
+    "n_rows": 19950,
+    "n_expiries": 50
+  },
+  "replication": {
+    "vogt": {
+      "raw": {
+        "a": -0.041,
+        "b": 0.1331,
+        "rho": 0.306,
+        "m": 0.3586,
+        "sigma": 0.4153
+      },
+      "t": 1.0,
+      "min_g": -0.03286354926757865,
+      "min_g_at_k": 0.8795000000000002,
+      "negative_region": [
+        0.6425000000000001,
+        1.2565000000000008
+      ],
+      "right_wing_ok": true
+    },
+    "jw": {
+      "v": 0.017426252555159116,
+      "psi": -0.1752111408091251,
+      "p": 0.6997381041168087,
+      "c": 1.3167982189863865,
+      "v_tilde": 0.011624903235477872
+    },
+    "guaranteed": {
+      "c": 0.3493158224985585,
+      "v_tilde": 0.015481824840731183,
+      "min_g": 0.25349129355073163
+    },
+    "optimal_boundary": {
+      "c": 0.9217545485461878,
+      "v_tilde": 0.011624903235477872
+    },
+    "optimal_price_fit": {
+      "c": 0.9217546652079361,
+      "v_tilde": 0.011624903235477872,
+      "min_g": -1.348702966669224e-08,
+      "sse": 3.3937728354962314e-08,
+      "converged": true
+    },
+    "paper_optimal_min_g": 0.00811827110104247,
+    "paper_optimal_sse": 4.379418276703845e-08,
+    "boundary_sse": 3.3937744374967675e-08,
+    "paper_sse_excess_pct": 29.04270326032874,
+    "remark51": {
+      "lhs_v_1_minus_rho2": 0.015794527970904235,
+      "rhs_v_tilde": 0.011624903235477872,
+      "condition_holds": false
+    }
+  },
+  "replication_verdicts": {
+    "Example 5.1 JW v": true,
+    "Example 5.1 JW psi": true,
+    "Example 5.1 JW p": true,
+    "Example 5.1 JW c": true,
+    "Example 5.1 JW v_tilde": true,
+    "Guaranteed wing (5.1) c'": true,
+    "Guaranteed wing (5.1) v_tilde'": true,
+    "Optimal wing c*": false,
+    "Optimal wing v_tilde*": true
+  },
+  "n_exact_match": 7,
+  "n_exact": 7,
+  "optimal_c_rel_gap": 0.07621722696376748,
+  "theorems": {
+    "n_draws": 5000,
+    "theorem42_min_g": 0.02419622659882078,
+    "theorem42_violations": 0,
+    "lemma42_share_negative": 1.0,
+    "remark44": {
+      "gamma_le_half": {
+        "draws": 300,
+        "calendar_violations": 0,
+        "sufficient_condition_failures": 0,
+        "actual_butterfly_arbitrage": 0
+      },
+      "gamma_gt_half": {
+        "draws": 300,
+        "calendar_violations": 0,
+        "sufficient_condition_failures": 241,
+        "actual_butterfly_arbitrage": 205
+      }
+    }
+  },
+  "real": {
+    "n_expiries": 46,
+    "n_quotes": 5888,
+    "n_stale_dropped": 629,
+    "T_min": 0.011272862760020295,
+    "T_max": 1.977654141298833,
+    "first_expiry": "2026-12-28",
+    "last_expiry": "2028-12-15",
+    "rate_curve": {
+      "r0": 0.05860073538118813,
+      "r1": -0.015864707036752582,
+      "n_expiries": 46
+    },
+    "sqrt_ssvi": {
+      "rho": -0.5755261757592733,
+      "eta": 1.1624352987615196,
+      "cost": 507649.2806809533
+    },
+    "svi_rmse_median": 1.242704662983118,
+    "svi_rmse_max": 4.134517122549323,
+    "svi_median_abs_err_median": 0.12362957064869992,
+    "half_spread_median": 0.07696822533949862,
+    "ssvi_rmse_median": 3.718188223212022,
+    "free_rmse_median": 0.24148326678325707,
+    "rmse_cost_median": 1.0012213961998608,
+    "svi_within_median": 0.2740711669283098,
+    "n_err_above_half_spread": 36,
+    "free_within_median": 0.38277552400270454,
+    "ssvi_within_median": 0.08411764705882353,
+    "n_free_with_arbitrage": 46,
+    "n_svi_with_arbitrage": 24,
+    "svi_min_g_worst": -0.003756067787631691,
+    "repairs": {
+      "none": 2,
+      "call_wing": 8,
+      "put_wing": 11,
+      "both_wings": 1,
+      "unrepaired": 24
+    },
+    "max_calendar_gap_quoted": 0.0009979054937473298,
+    "n_crossed_full_line": 35,
+    "max_crossedness_full_line": 0.05960834870123205,
+    "claim": {
+      "threshold": 0.9,
+      "first_expiry_within_spread": 0.859375,
+      "rest_min_within_spread": 0.035211267605633804,
+      "rest_median_within_spread": 0.2692307692307692,
+      "n_rest": 45,
+      "n_rest_failing": 45,
+      "failing_expiries": [
+        "2026-12-29",
+        "2026-12-30",
+        "2026-12-31",
+        "2027-01-04",
+        "2027-01-05",
+        "2027-01-06",
+        "2027-01-07",
+        "2027-01-08",
+        "2027-01-11",
+        "2027-01-12",
+        "2027-01-13",
+        "2027-01-14",
+        "2027-01-15",
+        "2027-01-19",
+        "2027-01-20",
+        "2027-01-21",
+        "2027-01-22",
+        "2027-01-25",
+        "2027-01-26",
+        "2027-01-29",
+        "2027-02-01",
+        "2027-02-05",
+        "2027-02-12",
+        "2027-02-17",
+        "2027-02-19",
+        "2027-02-26",
+        "2027-03-05",
+        "2027-03-19",
+        "2027-03-31",
+        "2027-04-16",
+        "2027-04-30",
+        "2027-05-28",
+        "2027-06-17",
+        "2027-06-30",
+        "2027-07-16",
+        "2027-08-20",
+        "2027-09-17",
+        "2027-09-30",
+        "2027-10-15",
+        "2027-11-19",
+        "2027-12-17",
+        "2028-01-21",
+        "2028-03-17",
+        "2028-06-16",
+        "2028-12-15"
+      ],
+      "holds": false,
+      "first_is_worst": false
+    },
+    "holdout": {
+      "svi": {
+        "in_sample_rmse": 1.5440798958421225,
+        "holdout_rmse": 1.4411344445711385,
+        "n_holdout": 1174
+      },
+      "ssvi": {
+        "in_sample_rmse": 3.8840529337252434,
+        "holdout_rmse": 3.7329381729180775,
+        "n_holdout": 1174
+      },
+      "every": 5
+    },
+    "skew": {
+      "slope": -0.32813251703780993,
+      "ci_low": -0.3596106662286129,
+      "ci_high": -0.2933895475872525,
+      "n_expiries": 42,
+      "sqrt_svi_slope": -0.5,
+      "sqrt_svi_inside_ci": false
+    },
+    "spread_weighted": {
+      "svi_rmse_median": 0.6508607343463456,
+      "svi_within_median": 0.19136682755594558,
+      "n_with_arbitrage": 25,
+      "n_rest_failing": 45,
+      "n_rest": 45,
+      "rest_median_within_spread": 0.1792452830188679
+    }
+  },
+  "tables": {
+    "replication": {
+      "columns": [
+        "Result",
+        "Quantity",
+        "Paper",
+        "Ours",
+        "Rel. gap",
+        "Tolerance",
+        "Match"
+      ],
+      "rows": [
+        {
+          "Result": "Example 5.1 JW",
+          "Quantity": "v",
+          "Paper": "0.01742625",
+          "Ours": "0.01742625",
+          "Rel. gap": "1.5e-07",
+          "Tolerance": "2e-06",
+          "Match": "yes"
+        },
+        {
+          "Result": "Example 5.1 JW",
+          "Quantity": "psi",
+          "Paper": "-0.1752111",
+          "Ours": "-0.1752111",
+          "Rel. gap": "2.3e-07",
+          "Tolerance": "2e-06",
+          "Match": "yes"
+        },
+        {
+          "Result": "Example 5.1 JW",
+          "Quantity": "p",
+          "Paper": "0.6997381",
+          "Ours": "0.6997381",
+          "Rel. gap": "5.9e-09",
+          "Tolerance": "2e-06",
+          "Match": "yes"
+        },
+        {
+          "Result": "Example 5.1 JW",
+          "Quantity": "c",
+          "Paper": "1.316798",
+          "Ours": "1.316798",
+          "Rel. gap": "1.7e-07",
+          "Tolerance": "2e-06",
+          "Match": "yes"
+        },
+        {
+          "Result": "Example 5.1 JW",
+          "Quantity": "v_tilde",
+          "Paper": "0.0116249",
+          "Ours": "0.0116249",
+          "Rel. gap": "2.8e-07",
+          "Tolerance": "2e-06",
+          "Match": "yes"
+        },
+        {
+          "Result": "Guaranteed wing (5.1)",
+          "Quantity": "c'",
+          "Paper": "0.3493158",
+          "Ours": "0.3493158",
+          "Rel. gap": "6.4e-08",
+          "Tolerance": "2e-06",
+          "Match": "yes"
+        },
+        {
+          "Result": "Guaranteed wing (5.1)",
+          "Quantity": "v_tilde'",
+          "Paper": "0.01548182",
+          "Ours": "0.01548182",
+          "Rel. gap": "3.1e-07",
+          "Tolerance": "2e-06",
+          "Match": "yes"
+        },
+        {
+          "Result": "Optimal wing",
+          "Quantity": "c*",
+          "Paper": "0.8564763",
+          "Ours": "0.9217545",
+          "Rel. gap": "7.6e-02",
+          "Tolerance": "1e-02",
+          "Match": "**no**"
+        },
+        {
+          "Result": "Optimal wing",
+          "Quantity": "v_tilde*",
+          "Paper": "0.0116249",
+          "Ours": "0.0116249",
+          "Rel. gap": "2.8e-07",
+          "Tolerance": "1e-02",
+          "Match": "yes"
+        }
+      ]
+    },
+    "theorems": {
+      "columns": [
+        "Statement",
+        "Test",
+        "Result",
+        "Holds"
+      ],
+      "rows": [
+        {
+          "Statement": "Theorem 4.2 (sufficient for no butterfly arbitrage)",
+          "Test": "5000 random SSVI surfaces inside the conditions",
+          "Result": "0 with g < 0 (smallest g 0.0242)",
+          "Holds": "yes"
+        },
+        {
+          "Statement": "Lemma 4.2 (condition 1 is necessary)",
+          "Test": "same 5000 draws pushed past condition 1",
+          "Result": "100.0% show g < 0",
+          "Holds": "yes"
+        },
+        {
+          "Statement": "Remark 4.4, phi from (4.5), gamma <= 1/2",
+          "Test": "300 random (rho, eta, gamma) with eta(1+|rho|) <= 2",
+          "Result": "0 calendar, 0 fail Theorem 4.2, 0 with real g < 0",
+          "Holds": "yes"
+        },
+        {
+          "Statement": "Remark 4.4, phi from (4.5), gamma > 1/2",
+          "Test": "300 random (rho, eta, gamma) with eta(1+|rho|) <= 2",
+          "Result": "0 calendar, 241 fail Theorem 4.2, 205 with real g < 0",
+          "Holds": "**no**"
+        }
+      ]
+    },
+    "expiries": {
+      "columns": [
+        "Expiry",
+        "T (years)",
+        "Quotes",
+        "ATM vol",
+        "SVI RMSE",
+        "Unconstrained RMSE",
+        "Half-spread",
+        "Inside spread",
+        "min g",
+        "Repair"
+      ],
+      "rows": [
+        {
+          "Expiry": "2026-12-28",
+          "T (years)": "0.011",
+          "Quotes": 64,
+          "ATM vol": "5.5%",
+          "SVI RMSE": "0.54",
+          "Unconstrained RMSE": "0.31",
+          "Half-spread": "0.51",
+          "Inside spread": "86%",
+          "min g": "-3.8e-03",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2026-12-29",
+          "T (years)": "0.014",
+          "Quotes": 92,
+          "ATM vol": "7.2%",
+          "SVI RMSE": "1.36",
+          "Unconstrained RMSE": "0.31",
+          "Half-spread": "0.39",
+          "Inside spread": "35%",
+          "min g": "-1.8e-03",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2026-12-30",
+          "T (years)": "0.017",
+          "Quotes": 87,
+          "ATM vol": "8.0%",
+          "SVI RMSE": "0.27",
+          "Unconstrained RMSE": "0.24",
+          "Half-spread": "0.37",
+          "Inside spread": "80%",
+          "min g": "0.0e+00",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2026-12-31",
+          "T (years)": "0.019",
+          "Quotes": 271,
+          "ATM vol": "9.2%",
+          "SVI RMSE": "0.71",
+          "Unconstrained RMSE": "0.31",
+          "Half-spread": "0.50",
+          "Inside spread": "51%",
+          "min g": "1.0e-16",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2027-01-04",
+          "T (years)": "0.030",
+          "Quotes": 76,
+          "ATM vol": "8.7%",
+          "SVI RMSE": "0.35",
+          "Unconstrained RMSE": "0.17",
+          "Half-spread": "0.11",
+          "Inside spread": "70%",
+          "min g": "-3.6e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-05",
+          "T (years)": "0.033",
+          "Quotes": 93,
+          "ATM vol": "9.2%",
+          "SVI RMSE": "0.45",
+          "Unconstrained RMSE": "0.15",
+          "Half-spread": "0.12",
+          "Inside spread": "61%",
+          "min g": "-3.3e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-06",
+          "T (years)": "0.036",
+          "Quotes": 76,
+          "ATM vol": "9.6%",
+          "SVI RMSE": "0.73",
+          "Unconstrained RMSE": "0.19",
+          "Half-spread": "0.14",
+          "Inside spread": "45%",
+          "min g": "-4.4e-06",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-07",
+          "T (years)": "0.039",
+          "Quotes": 72,
+          "ATM vol": "9.8%",
+          "SVI RMSE": "0.55",
+          "Unconstrained RMSE": "0.16",
+          "Half-spread": "0.13",
+          "Inside spread": "54%",
+          "min g": "-5.8e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-08",
+          "T (years)": "0.041",
+          "Quotes": 143,
+          "ATM vol": "10.3%",
+          "SVI RMSE": "0.72",
+          "Unconstrained RMSE": "0.24",
+          "Half-spread": "0.11",
+          "Inside spread": "50%",
+          "min g": "-4.7e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-11",
+          "T (years)": "0.050",
+          "Quotes": 67,
+          "ATM vol": "10.2%",
+          "SVI RMSE": "1.05",
+          "Unconstrained RMSE": "0.24",
+          "Half-spread": "0.10",
+          "Inside spread": "33%",
+          "min g": "-8.1e-06",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-12",
+          "T (years)": "0.052",
+          "Quotes": 74,
+          "ATM vol": "10.4%",
+          "SVI RMSE": "1.22",
+          "Unconstrained RMSE": "0.26",
+          "Half-spread": "0.09",
+          "Inside spread": "32%",
+          "min g": "-1.2e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-13",
+          "T (years)": "0.055",
+          "Quotes": 65,
+          "ATM vol": "10.9%",
+          "SVI RMSE": "0.99",
+          "Unconstrained RMSE": "0.16",
+          "Half-spread": "0.10",
+          "Inside spread": "38%",
+          "min g": "-2.5e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-14",
+          "T (years)": "0.058",
+          "Quotes": 57,
+          "ATM vol": "11.1%",
+          "SVI RMSE": "1.65",
+          "Unconstrained RMSE": "0.28",
+          "Half-spread": "0.09",
+          "Inside spread": "42%",
+          "min g": "-1.3e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-15",
+          "T (years)": "0.061",
+          "Quotes": 147,
+          "ATM vol": "11.3%",
+          "SVI RMSE": "1.10",
+          "Unconstrained RMSE": "0.25",
+          "Half-spread": "0.12",
+          "Inside spread": "28%",
+          "min g": "-1.9e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-19",
+          "T (years)": "0.072",
+          "Quotes": 61,
+          "ATM vol": "11.0%",
+          "SVI RMSE": "1.33",
+          "Unconstrained RMSE": "0.19",
+          "Half-spread": "0.07",
+          "Inside spread": "33%",
+          "min g": "-6.2e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-20",
+          "T (years)": "0.074",
+          "Quotes": 40,
+          "ATM vol": "11.1%",
+          "SVI RMSE": "2.65",
+          "Unconstrained RMSE": "0.34",
+          "Half-spread": "0.12",
+          "Inside spread": "20%",
+          "min g": "-3.2e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-21",
+          "T (years)": "0.077",
+          "Quotes": 48,
+          "ATM vol": "11.3%",
+          "SVI RMSE": "1.76",
+          "Unconstrained RMSE": "0.15",
+          "Half-spread": "0.10",
+          "Inside spread": "35%",
+          "min g": "-2.5e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-22",
+          "T (years)": "0.080",
+          "Quotes": 131,
+          "ATM vol": "11.4%",
+          "SVI RMSE": "1.26",
+          "Unconstrained RMSE": "0.21",
+          "Half-spread": "0.08",
+          "Inside spread": "26%",
+          "min g": "-1.2e-04",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-25",
+          "T (years)": "0.088",
+          "Quotes": 41,
+          "ATM vol": "11.4%",
+          "SVI RMSE": "3.70",
+          "Unconstrained RMSE": "0.42",
+          "Half-spread": "0.09",
+          "Inside spread": "12%",
+          "min g": "-1.1e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-26",
+          "T (years)": "0.091",
+          "Quotes": 26,
+          "ATM vol": "11.5%",
+          "SVI RMSE": "1.95",
+          "Unconstrained RMSE": "0.15",
+          "Half-spread": "0.09",
+          "Inside spread": "27%",
+          "min g": "-4.5e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-01-29",
+          "T (years)": "0.099",
+          "Quotes": 380,
+          "ATM vol": "12.3%",
+          "SVI RMSE": "1.63",
+          "Unconstrained RMSE": "0.24",
+          "Half-spread": "0.08",
+          "Inside spread": "30%",
+          "min g": "3.5e-17",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2027-02-01",
+          "T (years)": "0.107",
+          "Quotes": 40,
+          "ATM vol": "12.2%",
+          "SVI RMSE": "4.13",
+          "Unconstrained RMSE": "0.20",
+          "Half-spread": "0.09",
+          "Inside spread": "18%",
+          "min g": "2.2e-15",
+          "Repair": "both_wings"
+        },
+        {
+          "Expiry": "2027-02-05",
+          "T (years)": "0.118",
+          "Quotes": 106,
+          "ATM vol": "12.7%",
+          "SVI RMSE": "3.28",
+          "Unconstrained RMSE": "0.25",
+          "Half-spread": "0.07",
+          "Inside spread": "19%",
+          "min g": "-3.6e-06",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-02-12",
+          "T (years)": "0.137",
+          "Quotes": 76,
+          "ATM vol": "13.0%",
+          "SVI RMSE": "2.68",
+          "Unconstrained RMSE": "0.18",
+          "Half-spread": "0.07",
+          "Inside spread": "20%",
+          "min g": "-3.4e-06",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-02-17",
+          "T (years)": "0.150",
+          "Quotes": 15,
+          "ATM vol": "12.9%",
+          "SVI RMSE": "0.93",
+          "Unconstrained RMSE": "0.16",
+          "Half-spread": "0.13",
+          "Inside spread": "53%",
+          "min g": "-7.1e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-02-19",
+          "T (years)": "0.156",
+          "Quotes": 112,
+          "ATM vol": "13.1%",
+          "SVI RMSE": "1.31",
+          "Unconstrained RMSE": "0.26",
+          "Half-spread": "0.05",
+          "Inside spread": "22%",
+          "min g": "-1.1e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-02-26",
+          "T (years)": "0.176",
+          "Quotes": 316,
+          "ATM vol": "13.3%",
+          "SVI RMSE": "1.39",
+          "Unconstrained RMSE": "0.26",
+          "Half-spread": "0.05",
+          "Inside spread": "26%",
+          "min g": "5.6e-17",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2027-03-05",
+          "T (years)": "0.195",
+          "Quotes": 75,
+          "ATM vol": "13.6%",
+          "SVI RMSE": "2.47",
+          "Unconstrained RMSE": "0.23",
+          "Half-spread": "0.05",
+          "Inside spread": "25%",
+          "min g": "1.9e-16",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2027-03-19",
+          "T (years)": "0.233",
+          "Quotes": 98,
+          "ATM vol": "14.1%",
+          "SVI RMSE": "2.09",
+          "Unconstrained RMSE": "0.26",
+          "Half-spread": "0.04",
+          "Inside spread": "16%",
+          "min g": "2.2e-02",
+          "Repair": "none"
+        },
+        {
+          "Expiry": "2027-03-31",
+          "T (years)": "0.266",
+          "Quotes": 282,
+          "ATM vol": "14.2%",
+          "SVI RMSE": "1.44",
+          "Unconstrained RMSE": "0.32",
+          "Half-spread": "0.05",
+          "Inside spread": "17%",
+          "min g": "6.9e-17",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2027-04-16",
+          "T (years)": "0.310",
+          "Quotes": 50,
+          "ATM vol": "14.6%",
+          "SVI RMSE": "1.62",
+          "Unconstrained RMSE": "0.29",
+          "Half-spread": "0.05",
+          "Inside spread": "12%",
+          "min g": "1.6e-16",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2027-04-30",
+          "T (years)": "0.348",
+          "Quotes": 175,
+          "ATM vol": "15.0%",
+          "SVI RMSE": "1.05",
+          "Unconstrained RMSE": "0.22",
+          "Half-spread": "0.04",
+          "Inside spread": "25%",
+          "min g": "4.9e-17",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2027-05-28",
+          "T (years)": "0.425",
+          "Quotes": 116,
+          "ATM vol": "15.5%",
+          "SVI RMSE": "1.22",
+          "Unconstrained RMSE": "0.19",
+          "Half-spread": "0.04",
+          "Inside spread": "15%",
+          "min g": "3.6e-16",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2027-06-17",
+          "T (years)": "0.479",
+          "Quotes": 204,
+          "ATM vol": "15.7%",
+          "SVI RMSE": "2.42",
+          "Unconstrained RMSE": "0.28",
+          "Half-spread": "0.06",
+          "Inside spread": "19%",
+          "min g": "9.7e-17",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2027-06-30",
+          "T (years)": "0.515",
+          "Quotes": 309,
+          "ATM vol": "15.8%",
+          "SVI RMSE": "0.63",
+          "Unconstrained RMSE": "0.22",
+          "Half-spread": "0.03",
+          "Inside spread": "13%",
+          "min g": "1.0e-16",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2027-07-16",
+          "T (years)": "0.558",
+          "Quotes": 182,
+          "ATM vol": "16.0%",
+          "SVI RMSE": "2.38",
+          "Unconstrained RMSE": "0.31",
+          "Half-spread": "0.06",
+          "Inside spread": "20%",
+          "min g": "2.0e-16",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2027-08-20",
+          "T (years)": "0.654",
+          "Quotes": 179,
+          "ATM vol": "16.2%",
+          "SVI RMSE": "1.93",
+          "Unconstrained RMSE": "0.34",
+          "Half-spread": "0.05",
+          "Inside spread": "19%",
+          "min g": "-4.5e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2027-09-17",
+          "T (years)": "0.731",
+          "Quotes": 185,
+          "ATM vol": "15.4%",
+          "SVI RMSE": "2.11",
+          "Unconstrained RMSE": "0.24",
+          "Half-spread": "0.05",
+          "Inside spread": "14%",
+          "min g": "6.9e-18",
+          "Repair": "call_wing"
+        },
+        {
+          "Expiry": "2027-09-30",
+          "T (years)": "0.767",
+          "Quotes": 142,
+          "ATM vol": "15.0%",
+          "SVI RMSE": "0.64",
+          "Unconstrained RMSE": "0.46",
+          "Half-spread": "0.04",
+          "Inside spread": "4%",
+          "min g": "2.3e-01",
+          "Repair": "none"
+        },
+        {
+          "Expiry": "2027-10-15",
+          "T (years)": "0.808",
+          "Quotes": 180,
+          "ATM vol": "16.8%",
+          "SVI RMSE": "1.19",
+          "Unconstrained RMSE": "0.32",
+          "Half-spread": "0.05",
+          "Inside spread": "22%",
+          "min g": "1.1e-16",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2027-11-19",
+          "T (years)": "0.904",
+          "Quotes": 198,
+          "ATM vol": "17.0%",
+          "SVI RMSE": "1.08",
+          "Unconstrained RMSE": "0.29",
+          "Half-spread": "0.05",
+          "Inside spread": "34%",
+          "min g": "2.1e-17",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2027-12-17",
+          "T (years)": "0.980",
+          "Quotes": 179,
+          "ATM vol": "17.0%",
+          "SVI RMSE": "1.51",
+          "Unconstrained RMSE": "0.20",
+          "Half-spread": "0.05",
+          "Inside spread": "21%",
+          "min g": "-1.4e-05",
+          "Repair": "unrepaired"
+        },
+        {
+          "Expiry": "2028-01-21",
+          "T (years)": "1.076",
+          "Quotes": 172,
+          "ATM vol": "17.1%",
+          "SVI RMSE": "0.86",
+          "Unconstrained RMSE": "0.23",
+          "Half-spread": "0.06",
+          "Inside spread": "32%",
+          "min g": "3.2e-16",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2028-03-17",
+          "T (years)": "1.230",
+          "Quotes": 91,
+          "ATM vol": "17.3%",
+          "SVI RMSE": "0.37",
+          "Unconstrained RMSE": "0.17",
+          "Half-spread": "0.06",
+          "Inside spread": "59%",
+          "min g": "3.3e-16",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2028-06-16",
+          "T (years)": "1.479",
+          "Quotes": 179,
+          "ATM vol": "17.2%",
+          "SVI RMSE": "0.38",
+          "Unconstrained RMSE": "0.20",
+          "Half-spread": "0.08",
+          "Inside spread": "56%",
+          "min g": "6.9e-18",
+          "Repair": "put_wing"
+        },
+        {
+          "Expiry": "2028-12-15",
+          "T (years)": "1.978",
+          "Quotes": 116,
+          "ATM vol": "17.1%",
+          "SVI RMSE": "0.68",
+          "Unconstrained RMSE": "0.23",
+          "Half-spread": "0.11",
+          "Inside spread": "51%",
+          "min g": "2.5e-16",
+          "Repair": "put_wing"
+        }
+      ]
+    },
+    "summary": {
+      "columns": [
+        "Measure",
+        "Arbitrage-free SVI (paper weighting)",
+        "Arbitrage-free SVI (spread weighting)",
+        "Unconstrained SVI",
+        "Unit"
+      ],
+      "rows": [
+        {
+          "Measure": "Median RMSE across expiries",
+          "Arbitrage-free SVI (paper weighting)": "1.24",
+          "Arbitrage-free SVI (spread weighting)": "0.65",
+          "Unconstrained SVI": "0.24",
+          "Unit": "vol points"
+        },
+        {
+          "Measure": "Median share of quotes inside bid-ask",
+          "Arbitrage-free SVI (paper weighting)": "27",
+          "Arbitrage-free SVI (spread weighting)": "19",
+          "Unconstrained SVI": "38",
+          "Unit": "%"
+        },
+        {
+          "Measure": "Expiries with butterfly arbitrage (min g < 0)",
+          "Arbitrage-free SVI (paper weighting)": "24 / 46",
+          "Arbitrage-free SVI (spread weighting)": "25 / 46",
+          "Unconstrained SVI": "46 / 46",
+          "Unit": "count"
+        },
+        {
+          "Measure": "Holdout RMSE (every n-th strike left out)",
+          "Arbitrage-free SVI (paper weighting)": "1.44",
+          "Arbitrage-free SVI (spread weighting)": "n/a",
+          "Unconstrained SVI": "n/a",
+          "Unit": "vol points"
+        }
+      ]
+    }
+  }
+}
