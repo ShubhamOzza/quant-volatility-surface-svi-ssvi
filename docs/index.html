@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arbitrage-free SVI volatility surfaces: a replication</title>
+<title>Can SVI fit a real option smile without allowing arbitrage? Replicating Gatheral &amp; Jacquier (2014)</title>
 <meta name="description" content="A from-scratch replication of Gatheral and Jacquier (2014), Arbitrage-free SVI volatility surfaces, with every printed number checked and the calibration recipe tested on a real SPX option chain.">
 <!-- Generated from docs/index.template.html by tools/render.py. Every number comes from reports/results.json. -->
 <style>
@@ -52,7 +52,7 @@
 
 <header class="hero">
   <div class="wrap">
-    <h1>Arbitrage-free SVI volatility surfaces</h1>
+    <h1>Can SVI fit a real option smile without allowing arbitrage?</h1>
     <p class="lead">A from-scratch replication of Gatheral and Jacquier (2014). Every number the paper prints is
       recomputed, its theorems are tested on random surfaces, and its calibration recipe is run on a real S&amp;P 500
       option chain, with the test for its main claim written down before the data was fitted.</p>
@@ -67,7 +67,7 @@
 
 <nav class="toc"><div class="wrap">
   <a href="#results">Results</a><a href="#paper">Paper numbers</a><a href="#theorems">Theorems</a>
-  <a href="#spx">Real SPX data</a><a href="#claim">The claim</a><a href="#skew">Extension</a><a href="#limits">Limits</a>
+  <a href="#spx">Real SPX data</a><a href="#claim">The claim</a><a href="#skew">Extension</a><a href="#book">Book checks</a><a href="#limits">Limits</a>
 </div></nav>
 
 <main class="wrap">
@@ -145,7 +145,18 @@
     expiries the fitted slope is -0.328 (95% bootstrap interval
     [-0.360, -0.293]), which excludes the square-root value of -1/2.
     The skew falls off with expiry more slowly than square-root SVI assumes.</p>
-  <figure><img src="figures/fig5_skew_scaling.png" alt="Log-log plot of ATM skew against expiry"></figure>
+  <figure><img src="figures/fig5_skew_scaling.png" alt="Log-log plot of ATM skew against expiry for the 2026 chain and Gatheral's 2005 table"></figure>
+</section>
+
+<section id="book">
+  <h2>Two checks from Gatheral's book</h2>
+  <p class="sub">Added in the recheck, after the results were known, from <i>The Volatility Surface</i> (Gatheral, 2006).
+    Lee's moment formula caps the wing slope of total variance at 2: the
+    arbitrage-free fits stay far inside it (steepest wing 0.28), while
+    6 of 46 unconstrained fits break it, up to
+    3.40. The book's SPX skews from 15 September 2005 give a power of
+    -0.43, against -0.38 for the 2026 chain over the
+    same maturities. Both decay more slowly than -1/2.</p>
 </section>
 
 <section id="limits">
@@ -158,6 +169,15 @@
       wing repair cannot remove.</li>
     <li>The calibration changed after the first real-data run (scaling, smooth penalties, two-sided repair, stale filter);
       the claim threshold did not. Details in the README.</li>
+  </ul>
+</section>
+
+<section id="references">
+  <h2>References</h2>
+  <ul>
+    <li>Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. <i>Quantitative Finance</i> 14(1), 59-71. <a href="https://arxiv.org/abs/1204.0646">arXiv:1204.0646</a></li>
+    <li>Gatheral, J. (2006). <i>The Volatility Surface: A Practitioner's Guide</i>. Wiley.</li>
+    <li>Lee, R. (2004). The moment formula for implied volatility at extreme strikes. <i>Mathematical Finance</i> 14(3), 469-480.</li>
   </ul>
 </section>
 

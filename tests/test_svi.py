@@ -153,3 +153,27 @@ def test_render_writes_yes_no_values_as_words():
     from render import render_text
     ctx = {"results": {"a": True, "b": False}}
     assert render_text("{{results.a?passes|fails}} {{results.b?passes|fails}}", ctx) == "passes fails"
+
+
+def test_power_slope_recovers_a_known_power():
+    from svi.realdata import power_slope
+    T = np.geomspace(0.05, 2.0, 20)
+    out = power_slope(T, -0.3 * T ** -0.5, CFG)
+    assert out["slope"] == pytest.approx(-0.5, abs=1e-12)
+    assert out["sqrt_svi_inside_ci"]
+
+
+def test_book_table_is_converted_to_vol_skew():
+    from svi.realdata import book_skew_scaling
+    b = TARGETS["book_table31"]
+    assert len(b["T_years"]) == len(b["atm_variance"]) == len(b["atm_variance_skew"]) == len(b["expiry"])
+    out = book_skew_scaling(TARGETS, CFG)
+    # the one-day expiry is below the minimum expiry and is left out
+    assert out["n_expiries"] == sum(t >= CFG["extension"]["skew_min_years"] for t in b["T_years"])
+
+
+def test_lee_check_counts_steep_wings():
+    from svi.realdata import lee_check
+    ok, steep = RawSVI(0.01, 0.5, -0.5, 0.0, 0.1), RawSVI(0.01, 1.8, 0.4, 0.0, 0.1)  # wing slopes 0.75 and 2.52
+    out = lee_check({"svi_slices": [ok], "free_slices": [ok, steep]}, TARGETS)
+    assert out["svi"]["n_above"] == 0 and out["free"]["n_above"] == 1

@@ -88,15 +88,15 @@ def holdout_check(panel: pd.DataFrame, cfg: dict) -> dict:
     return out
 
 
-def skew_scaling(per_slice: pd.DataFrame, cfg: dict) -> dict:
-    """Extension: slope of log|d sigma / dk at k = 0| on log T. Square-root SVI implies exactly -1/2
-    (its ATM vol skew is rho eta / (2 sqrt(T))).
+def power_slope(T, vol_skew, cfg: dict) -> dict:
+    """Slope of log|ATM vol skew| on log T, with a bootstrap interval over expiries (whole slices resampled).
 
-    Bootstrap over expiries (resampling whole slices) gives the confidence interval.
+    Only expiries of at least extension.skew_min_years with a negative skew are used.
     """
     e = cfg["extension"]
-    d = per_slice[(per_slice["T"] >= e["skew_min_years"]) & (per_slice["atm_vol_skew"] < 0)]
-    x, y = np.log(d["T"].to_numpy()), np.log(-d["atm_vol_skew"].to_numpy())
+    T, vol_skew = np.asarray(T, float), np.asarray(vol_skew, float)
+    keep = (T >= e["skew_min_years"]) & (vol_skew < 0)
+    x, y = np.log(T[keep]), np.log(-vol_skew[keep])
     slope = float(np.polyfit(x, y, 1)[0])
     rng = np.random.default_rng(e["bootstrap"]["seed"])
     boots = []
@@ -106,5 +106,61 @@ def skew_scaling(per_slice: pd.DataFrame, cfg: dict) -> dict:
             boots.append(np.polyfit(x[idx], y[idx], 1)[0])
     a = (1 - e["ci_level"]) / 2
     lo, hi = np.quantile(boots, [a, 1 - a])
-    return {"slope": slope, "ci_low": float(lo), "ci_high": float(hi), "n_expiries": int(len(d)),
+    return {"slope": slope, "ci_low": float(lo), "ci_high": float(hi), "n_expiries": int(keep.sum()),
             "sqrt_svi_slope": -0.5, "sqrt_svi_inside_ci": bool(lo <= -0.5 <= hi)}
+
+
+def skew_scaling(per_slice: pd.DataFrame, cfg: dict) -> dict:
+    """Extension: slope of log|d sigma / dk at k = 0| on log T. Square-root SVI implies exactly -1/2
+    (its ATM vol skew is rho eta / (2 sqrt(T)))."""
+    return power_slope(per_slice["T"], per_slice["atm_vol_skew"], cfg)
+
+
+def book_skew_scaling(targets: dict, cfg: dict) -> dict:
+    """The same fit on Gatheral (2006) Table 3.1 (SPX, 15-Sep-2005).
+
+    The book prints the ATM variance skew d(sigma^2)/dk; the vol skew is that divided by 2 sigma_ATM.
+    """
+    b = targets["book_table31"]
+    var, var_skew = np.asarray(b["atm_variance"]), np.asarray(b["atm_variance_skew"])
+    out = power_slope(b["T_years"], var_skew / (2 * np.sqrt(var)), cfg)
+    out["n_printed"] = len(b["T_years"])
+    used = np.asarray(b["T_years"])[np.asarray(b["T_years"]) >= cfg["extension"]["skew_min_years"]]
+    out["T_min"], out["T_max"] = float(used.min()), float(used.max())
+    return out
+
+
+def skew_on_range(per_slice: pd.DataFrame, T_min: float, T_max: float, cfg: dict) -> dict:
+    """The extension's fit restricted to the expiry range of another sample (here the book's)."""
+    d = per_slice[(per_slice["T"] >= T_min) & (per_slice["T"] <= T_max)]
+    return power_slope(d["T"], d["atm_vol_skew"], cfg)
+
+
+def lee_check(fit: dict, targets: dict) -> dict:
+    """Lee's moment formula: total variance grows at most like bound * |k| in each wing.
+
+    For raw SVI the wing slopes are b(1 + rho) (calls) and b(1 - rho) (puts).
+    """
+    bound = targets["lee_moment_bound"]["max_wing_slope"]
+    out = {"bound": bound}
+    for name in ("svi", "free"):
+        right = np.array([s.b * (1 + s.rho) for s in fit[f"{name}_slices"]])
+        left = np.array([s.b * (1 - s.rho) for s in fit[f"{name}_slices"]])
+        out[name] = {"max_right": float(right.max()), "max_left": float(left.max()),
+                     "max_wing": float(max(right.max(), left.max())),
+                     "n_above": int(((right > bound) | (left > bound)).sum()), "n": int(right.size)}
+    return out
+
+
+def snapshot_profile(snap: pd.DataFrame, meta: dict) -> dict:
+    """What the raw chain looks like before any filter: size, roots, empty bids, and how old the last trades are."""
+    from .data import root_of
+    last = pd.to_datetime(snap["lastTradeDate"], utc=True, errors="coerce").dt.tz_convert("America/New_York").dt.date
+    day = pd.Timestamp(meta["spot_date"]).date()
+    roots = snap["contractSymbol"].map(root_of).value_counts()
+    return {"n_rows": int(len(snap)), "n_expiries": int(snap["expiry"].nunique()),
+            "n_calls": int((snap["type"] == "call").sum()), "n_puts": int((snap["type"] == "put").sum()),
+            "roots": {str(k): int(v) for k, v in roots.items()},
+            "share_zero_bid": float((snap["bid"] <= 0).mean()),
+            "share_traded_on_day": float((last == day).mean()),
+            "share_never_traded": float(last.isna().mean())}

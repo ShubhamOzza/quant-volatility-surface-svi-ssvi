@@ -1,19 +1,23 @@
-# Arbitrage-free SVI volatility surfaces: a replication of Gatheral & Jacquier (2014)
+# Can SVI fit a real option smile without allowing arbitrage?
 
 <!-- README.md is generated from README.template.md by tools/render.py. Edit the template, not README.md. -->
 
-I rebuilt the paper *Arbitrage-free SVI volatility surfaces* (Gatheral & Jacquier, Quantitative Finance 2014,
-[arXiv:1204.0646](https://arxiv.org/abs/1204.0646)) from the formulas up, then checked its printed numbers, its
-theorems and its calibration recipe on a real S&P 500 (SPX) option chain.
+A replication of Gatheral and Jacquier (2014), "Arbitrage-free SVI volatility surfaces" (*Quantitative Finance*
+14(1), [arXiv:1204.0646]({{config.paper.url}})), done for my MS FinTech portfolio at UT Dallas.
 
-The notebook, [`notebooks/Gatheral_Jacquier_2014_Replication.ipynb`](notebooks/Gatheral_Jacquier_2014_Replication.ipynb),
-walks through every step: what it does, why, and what the result means. This README is the summary. Every number
-in both is read from `reports/results.json`, which `python -m svi.run_all` writes, and the tests fail if either
-falls out of date.
+The paper shows how to test an SVI smile for arbitrage, gives a surface family (SSVI) with conditions that rule it
+out, repairs a bad smile, and says that on SPX options its calibration recipe fits "almost perfectly" after the first
+expiry. I rebuilt it from the formulas up, reproduced its printed examples, tested its theorems on
+{{results.theorems.n_draws}} random surfaces and ran its recipe on a real SPX chain ({{results.real.n_expiries}}
+expiries, {{results.real.n_quotes}} quotes from {{results.snapshot.spot_date}}). I added a pre-registered test of the
+fit claim, an unconstrained baseline, a holdout refit, a test of how the skew falls with maturity, and two checks from
+Gatheral's book *The Volatility Surface*.
 
-Project page: {{config.project.pages}}
+Start with the notebook: [`notebooks/Gatheral_Jacquier_2014_Replication.ipynb`](notebooks/Gatheral_Jacquier_2014_Replication.ipynb).
+It explains every step. Every number here and there is read from `reports/results.json`, and the tests fail if either
+falls out of date. Project page: {{config.project.pages}}
 
-## Results at a glance
+## Results in one table
 
 | | |
 |---|---|
@@ -25,6 +29,11 @@ Project page: {{config.project.pages}}
 | Arbitrage-free SVI fit, median RMSE per expiry | {{results.real.svi_rmse_median:.2f}} vol points (unconstrained SVI: {{results.real.free_rmse_median:.2f}}) |
 | Unconstrained SVI fits with butterfly arbitrage | **{{results.real.n_free_with_arbitrage}} of {{results.real.n_expiries}}** |
 | Paper's claim "fit quality almost perfect after the first expiry" (pre-registered test) | **fails**: {{results.real.claim.n_rest_failing}} of {{results.real.claim.n_rest}} expiries below the {{results.real.claim.threshold:.0%}} bar |
+| Lee's bound of {{targets.lee_moment_bound.max_wing_slope}} on the wing slopes (added in the recheck) | arbitrage-free fits: {{results.real.lee.svi.n_above}} of {{results.real.lee.svi.n}} above; unconstrained: {{results.real.lee.free.n_above}} of {{results.real.lee.free.n}} |
+| ATM skew power (square-root SVI assumes -0.5) | 2026: {{results.real.skew.slope:.2f}}; Gatheral's 2005 SPX table: {{results.real.book_skew.slope:.2f}} |
+
+The closed-form mathematics replicates and the real-data claim does not. The notebook's Re-evaluation section goes
+through what replicates, what does not and why, in order of how much I think each reason matters.
 
 ## 1. What the paper says
 
@@ -96,7 +105,7 @@ re-reads that file, so the numbers are reproducible; `--refresh` downloads a new
 
 **Preparation** (all settings in `config.yaml`):
 * PM-settled SPXW contracts where listed, AM-settled SPX otherwise; time to expiry to the settlement time.
-* Discount factors from a robust (Huber) line through the put-call-parity rates of all expiries:
+* Discount factors from a Huber regression line through the put-call-parity rates of all expiries:
   r(T) = {{results.real.rate_curve.r0:.4f}} + ({{results.real.rate_curve.r1:.4f}}) T. Forwards from parity
   with that discount factor.
 * Out-of-the-money quotes only, Black-76 implied vols at bid, mid and ask.
@@ -108,7 +117,9 @@ This leaves {{results.real.n_expiries}} expiries from T = {{results.real.T_min:.
 
 **Calibration**, following Section 5.2: square-root SVI (rho = {{results.real.sqrt_ssvi.rho:.3f}},
 eta = {{results.real.sqrt_ssvi.eta:.3f}}) on all expiries as the start; then raw SVI expiry by expiry, shortest
-first, minimising squared price errors plus penalties for g < 0 and for falling below the previous expiry.
+first, minimising squared price errors plus penalties for g < 0 and for falling below the previous expiry. The
+paper's recipe names only the calendar penalty (its Definition 5.1 crossedness); the butterfly penalty and the final
+repair are mine, because Section 5.3 takes the fitted smiles to be free of butterfly arbitrage.
 Penalty weights rise from {{config.calibration.penalty_path.0:.0e}} to {{config.calibration.penalty_path.4:.0e}},
 each solve starting from the last. Any butterfly violation left over is removed with the paper's own Section 5.1
 wing repair.
@@ -186,6 +197,22 @@ than the fit at the shortest expiries and steeper at the longest, so a single po
 
 ![Skew scaling](figures/fig5_skew_scaling.png)
 
+## 6. Two checks from Gatheral's book (added in the recheck)
+
+These came from *The Volatility Surface* (Gatheral, 2006) after the results above were known, so `config.yaml` marks
+them as not pre-registered. Both read the stored fits and change no earlier number.
+
+* Lee's moment formula (book pp.97-98, cited by the paper on p.1 and in Remark 4.3): total variance grows at most like
+  {{targets.lee_moment_bound.max_wing_slope}} |k| in each wing. The arbitrage-free fits stay far inside it (steepest
+  call wing {{results.real.lee.svi.max_right:.2f}}, put wing {{results.real.lee.svi.max_left:.2f}}). Of the
+  unconstrained fits, {{results.real.lee.free.n_above}} of {{results.real.lee.free.n}} break it, up to
+  {{results.real.lee.free.max_right:.2f}} on the call side.
+* The book's Table 3.1 lists SPX ATM skews from an SVI fit on 15 September 2005. The same power-law fit gives
+  {{results.real.book_skew.slope:.2f}} [{{results.real.book_skew.ci_low:.2f}}, {{results.real.book_skew.ci_high:.2f}}].
+  Over the same maturities (one to 21 months) the 2026 chain gives {{results.real.skew_book_range.slope:.2f}}
+  [{{results.real.skew_book_range.ci_low:.2f}}, {{results.real.skew_book_range.ci_high:.2f}}]. Both decay more
+  slowly than -1/2; the 2005 skew falls a little faster and the two intervals only just fail to overlap.
+
 ## What matched and what did not
 
 | Paper | This project |
@@ -196,6 +223,7 @@ than the fit at the shortest expiries and steeper at the longest, so a single po
 | Remark 4.4 | Holds only for gamma <= 1/2 |
 | "Fit quality almost perfect" on SPX | Fails the pre-registered test on a 2026 SPX chain |
 | Recipe removes arbitrage that free fits contain | Yes, at {{results.real.rmse_cost_median:.2f}} vol points of median RMSE |
+| Lee's wing bound (check from Gatheral's book) | Arbitrage-free fits inside it; {{results.real.lee.free.n_above}} unconstrained fits break it |
 
 ## Changes after pre-registration
 
@@ -212,9 +240,29 @@ first real-data run, all visible in git history:
 6. The skew extension first regressed psi_t itself on T. That was a definition error: psi_t is the skew times
    sqrt(T), so it was corrected to psi_t / sqrt(T) before the results were written up.
 
+7. In the recheck of December 2026 I added the two checks of section 6 and a profile of the raw chain. They read the
+   stored fits and change no earlier number.
+
 The claim threshold ({{results.real.claim.threshold:.0%}}) did not change.
 
-## Reproduce
+## What is in the repo
+
+| Path | What it is |
+|---|---|
+| `notebooks/Gatheral_Jacquier_2014_Replication.ipynb` | the write-up: every step, with what it does, why and what came out |
+| `config.yaml` | every setting; the claim threshold was fixed before the real-data run |
+| `paper/targets.json` | numbers transcribed from the paper and from Gatheral's book, with pages |
+| `src/svi/formulas.py` | raw, natural and SVI-JW parameters, g(k), SSVI, Theorem 4.2 conditions |
+| `src/svi/replicate.py` | Examples 3.1 and 5.1, Remark 5.1, the Monte Carlo theorem checks |
+| `src/svi/data.py` | SPX snapshot, parity forwards, rate line, implied vols, stale-quote filter |
+| `src/svi/calibrate.py` | the Section 5.2 recipe with penalty continuation and the Section 5.1 repair |
+| `src/svi/realdata.py` | fit metrics, arbitrage checks, claim test, holdout, skew scaling, the book checks |
+| `src/svi/run_all.py` | runs everything and writes `reports/`, `figures/` and this README |
+| `tools/render.py`, `tools/make_notebook.py`, `tools/make_card.py` | fill the README, the page, the notebook and the portfolio card from the results |
+| `tests/` | formula tests, and checks that every document matches the results |
+| `HISTORY.md`, `docs/proposal.md`, `MODEL_CARD.md` | research log, the plan, intended use |
+
+## How to run it
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt   # Windows: .venv\Scripts\pip
@@ -222,21 +270,15 @@ PYTHONPATH=src python -m svi.run_all          # about 5 minutes; --refresh downl
 PYTHONPATH=src python -m pytest -q
 ```
 
-The notebook `notebooks/Gatheral_Jacquier_2014_Replication.ipynb` walks through the same steps.
+No login is needed. `--refresh` replaces the stored chain and changes every real-data number.
 
-## Layout
+## Data
 
-```
-config.yaml            every setting; claim thresholds fixed before the real-data run
-paper/targets.json     numbers transcribed from the paper, with page references
-src/svi/formulas.py    raw / natural / SVI-JW, g(k), SSVI, Theorem 4.2 conditions
-src/svi/replicate.py   Examples 3.1 and 5.1, Remark 5.1, Monte Carlo theorem checks
-src/svi/data.py        SPX snapshot, parity forwards, rate curve, implied vols, stale-quote filter
-src/svi/calibrate.py   Section 5.2 recipe with penalty continuation and Section 5.1 repair
-src/svi/realdata.py    fit metrics, arbitrage checks, claim test, holdout, skew scaling
-src/svi/run_all.py     runs everything, writes reports/ and figures/, renders this README
-tools/render.py        fills the templates from reports/results.json
-```
+* SPX options (Cboe) via Yahoo Finance, one snapshot stored in `data/` with its retrieval time in
+  `data/spx_options_snapshot_meta.json` (retrieved {{results.snapshot.retrieved_utc}}).
+* The paper's 2011 quotes were supplied privately to the authors and are not public.
+* Gatheral (2006), Table 3.1, for the 2005 skew comparison, transcribed into `paper/targets.json`.
+* The paper's PDF is not committed; it is free on arXiv.
 
 ## Limitations
 
@@ -254,7 +296,9 @@ tools/render.py        fills the templates from reports/results.json
 
 See [MODEL_CARD.md](MODEL_CARD.md) for intended use.
 
-## Reference
+## References
 
-Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. *Quantitative Finance*, 14(1),
-59-71. [arXiv:1204.0646](https://arxiv.org/abs/1204.0646)
+* Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. *Quantitative Finance*, 14(1),
+  59-71. [arXiv:1204.0646](https://arxiv.org/abs/1204.0646)
+* Gatheral, J. (2006). *The Volatility Surface: A Practitioner's Guide*. Wiley.
+* Lee, R. (2004). The moment formula for implied volatility at extreme strikes. *Mathematical Finance*, 14(3), 469-480.

@@ -103,19 +103,29 @@ def fig_quality(per_slice: pd.DataFrame, per_spread: pd.DataFrame, out) -> None:
     plt.close(fig)
 
 
-def fig_skew(per_slice: pd.DataFrame, skew: dict, cfg: dict, out) -> None:
-    d = per_slice[(per_slice["T"] >= cfg["extension"]["skew_min_years"]) & (per_slice["atm_vol_skew"] < 0)]
-    x, y = np.log(d["T"]), np.log(-d["atm_vol_skew"])
-    b, a = np.polyfit(x, y, 1)
+def fig_skew(per_slice: pd.DataFrame, skew: dict, book: dict, targets: dict, cfg: dict, out) -> None:
+    """ATM vol skew against expiry, log-log: the 2026 SPX fits, Gatheral's 2005 SPX table, and slope -1/2."""
+    tmin = cfg["extension"]["skew_min_years"]
+    d = per_slice[(per_slice["T"] >= tmin) & (per_slice["atm_vol_skew"] < 0)]
+    b = targets["book_table31"]
+    bT = np.asarray(b["T_years"])
+    bs = -np.asarray(b["atm_variance_skew"]) / (2 * np.sqrt(np.asarray(b["atm_variance"])))
+    keep = bT >= tmin
+    fig, ax = plt.subplots(figsize=(7.4, 4.6))
+    for T, s, res, colour, name in ((d["T"].to_numpy(), -d["atm_vol_skew"].to_numpy(), skew, vs.SERIES[0], "SPX 2026 (this fit)"),
+                                     (bT[keep], bs[keep], book, vs.SERIES[1], "SPX 2005 (Gatheral, Table 3.1)")):
+        x, y = np.log(T), np.log(s)
+        slope, icpt = np.polyfit(x, y, 1)
+        xx = np.linspace(x.min(), x.max(), 50)
+        ax.scatter(T, s, s=18, color=colour, zorder=3,
+                   label=f"{name}: slope {res['slope']:.2f} [{res['ci_low']:.2f}, {res['ci_high']:.2f}]")
+        ax.plot(np.exp(xx), np.exp(icpt + slope * xx), color=colour, lw=1.6)
+    x, y = np.log(d["T"].to_numpy()), np.log(-d["atm_vol_skew"].to_numpy())
     xx = np.linspace(x.min(), x.max(), 50)
-    fig, ax = plt.subplots(figsize=(7, 4.3))
-    ax.scatter(d["T"], -d["atm_vol_skew"], s=16, color=vs.SERIES[0], label="expiry", zorder=3)
-    ax.plot(np.exp(xx), np.exp(a + b * xx), color=vs.INK, lw=1.6,
-            label=f"fit: slope {skew['slope']:.2f} [{skew['ci_low']:.2f}, {skew['ci_high']:.2f}]")
-    ax.plot(np.exp(xx), np.exp(a + b * xx.mean() - 0.5 * (xx - xx.mean())), color=vs.SERIES[1], ls="--",
+    ax.plot(np.exp(xx), np.exp(y.mean() - 0.5 * (xx - x.mean())), color=vs.NEUTRAL, ls="--", lw=1.4,
             label="square-root SVI: slope -0.5")
     ax.set(xscale="log", yscale="log", title="ATM volatility skew |d sigma / dk| against expiry",
            xlabel="years to expiry (log)", ylabel="|ATM vol skew| (log)")
-    ax.legend()
+    ax.legend(loc="lower left", fontsize=8.5)
     fig.savefig(out)
     plt.close(fig)

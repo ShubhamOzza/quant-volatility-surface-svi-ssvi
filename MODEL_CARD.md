@@ -9,6 +9,7 @@ A calibration of the SVI implied-volatility parameterisation to a listed option 
 Gatheral & Jacquier (2014): square-root SVI on all expiries as the starting point, then one raw SVI smile per
 expiry fitted to mid prices with large penalties for butterfly arbitrage (g(k) < 0) and calendar arbitrage
 (a shorter expiry above a longer one), then the paper's Section 5.1 wing repair for any butterfly violation left.
+The paper's recipe names only the calendar penalty; the butterfly penalty and the repair step are added here.
 
 ## Intended use
 
@@ -31,7 +32,9 @@ spread below the configured maximum, and no breach of monotonicity / convexity i
 All figures are in `README.md`, generated from `reports/results.json`:
 fit RMSE in implied-vol points per expiry, share of quotes where the fit lies inside the bid-ask range,
 remaining butterfly / calendar violations, and a holdout refit with every n-th strike removed.
-The test of the paper's fit claim was fixed in `config.yaml` before the real data were fitted.
+The test of the paper's fit claim was fixed in `config.yaml` before the real data were fitted. Two later checks,
+added in the recheck and marked as such in `config.yaml`, compare every fitted wing slope with Lee's moment-formula
+bound and the skew term structure with Gatheral's 2005 SPX table.
 
 ## Known limitations
 
@@ -41,3 +44,9 @@ The test of the paper's fit claim was fixed in `config.yaml` before the real dat
 * Results depend on the snapshot. A different day will give different numbers.
 * Discount factors come from a straight-line fit to the put-call-parity rates of every expiry rather than from an OIS
   curve, and the noisy short expiries tilt that line down at the long end.
+
+## References
+
+* Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. *Quantitative Finance*, 14(1), 59-71.
+* Gatheral, J. (2006). *The Volatility Surface: A Practitioner's Guide*. Wiley.
+* Lee, R. (2004). The moment formula for implied volatility at extreme strikes. *Mathematical Finance*, 14(3), 469-480.

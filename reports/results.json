@@ -222,6 +222,56 @@
       "n_rest_failing": 45,
       "n_rest": 45,
       "rest_median_within_spread": 0.1792452830188679
+    },
+    "lee": {
+      "bound": 2.0,
+      "svi": {
+        "max_right": 0.2536269497544976,
+        "max_left": 0.27943693591354907,
+        "max_wing": 0.27943693591354907,
+        "n_above": 0,
+        "n": 46
+      },
+      "free": {
+        "max_right": 3.402171088418735,
+        "max_left": 0.36542662852161095,
+        "max_wing": 3.402171088418735,
+        "n_above": 6,
+        "n": 46
+      }
+    },
+    "book_skew": {
+      "slope": -0.42626121664725714,
+      "ci_low": -0.44889867660252314,
+      "ci_high": -0.4101270547471584,
+      "n_expiries": 7,
+      "sqrt_svi_slope": -0.5,
+      "sqrt_svi_inside_ci": false,
+      "n_printed": 8,
+      "T_min": 0.08333333333333333,
+      "T_max": 1.75
+    },
+    "profile": {
+      "n_rows": 19950,
+      "n_expiries": 50,
+      "n_calls": 8988,
+      "n_puts": 10962,
+      "roots": {
+        "SPXW": 12390,
+        "SPX": 7444,
+        "SPXO": 116
+      },
+      "share_zero_bid": 0.20666666666666667,
+      "share_traded_on_day": 0.3781453634085213,
+      "share_never_traded": 0.0
+    },
+    "skew_book_range": {
+      "slope": -0.3764683231494046,
+      "ci_low": -0.4078876534893048,
+      "ci_high": -0.3430238824696283,
+      "n_expiries": 27,
+      "sqrt_svi_slope": -0.5,
+      "sqrt_svi_inside_ci": false
     }
   },
   "tables": {

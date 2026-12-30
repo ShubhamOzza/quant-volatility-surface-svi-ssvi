@@ -24,7 +24,8 @@ from . import figures
 from .calibrate import calibrate
 from .config import ROOT, load_config, load_targets, path
 from .data import build_panel, download_snapshot, load_snapshot
-from .realdata import claim_test, evaluate, holdout_check, skew_scaling
+from .realdata import (book_skew_scaling, claim_test, evaluate, holdout_check, lee_check, skew_on_range,
+                       skew_scaling, snapshot_profile)
 from .replicate import example_results, rel_gap, theorem_checks
 
 
@@ -185,7 +186,11 @@ def main(argv=None) -> None:
         "n_crossed_full_line": int((per["crossedness_next"] > 0).sum()),
         "max_crossedness_full_line": float(per["crossedness_next"].max()),
         "claim": claim, "holdout": hold, "skew": skew, "spread_weighted": spread_weighted,
+        # Checks added in the recheck (config.yaml, recheck), after the results above were known.
+        "lee": lee_check(fit, targets), "book_skew": book_skew_scaling(targets, cfg),
     }
+    real["profile"] = snapshot_profile(*load_snapshot(cfg))
+    real["skew_book_range"] = skew_on_range(per, real["book_skew"]["T_min"], real["book_skew"]["T_max"], cfg)
     results = {
         "generated_by": "python -m svi.run_all", "snapshot": meta,
         "replication": rep, "replication_verdicts": verdicts,
@@ -216,7 +221,7 @@ def main(argv=None) -> None:
     figures.fig_slices(panel, fit, per, 8, fig_dir / "fig2_spx_slices.png")
     figures.fig_surface(panel, fit, fig_dir / "fig3_total_variance.png")
     figures.fig_quality(per, per_spread, fig_dir / "fig4_fit_quality.png")
-    figures.fig_skew(per, skew, cfg, fig_dir / "fig5_skew_scaling.png")
+    figures.fig_skew(per, skew, real["book_skew"], targets, cfg, fig_dir / "fig5_skew_scaling.png")
     shutil.copytree(fig_dir, path("docs") / "figures", dirs_exist_ok=True)  # GitHub Pages serves docs/ only
     subprocess.run([sys.executable, str(ROOT / "tools" / "render.py")], check=True)
     print(f"done in {time.time() - t0:.0f} s")

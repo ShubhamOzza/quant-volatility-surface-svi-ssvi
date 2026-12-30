@@ -2,10 +2,10 @@
   "_source": "Gatheral & Jacquier (2014), arXiv:1204.0646v4. Numbers transcribed from the paper; page numbers are the arXiv PDF's.",
   "example31_vogt_raw": {
     "_where": "Example 3.1, equation (3.8), p.10. Order in the paper: (a, b, m, rho, sigma), t = 1.",
-    "a": -0.0410,
+    "a": -0.041,
     "b": 0.1331,
     "m": 0.3586,
-    "rho": 0.3060,
+    "rho": 0.306,
     "sigma": 0.4153,
     "t": 1.0
   },
@@ -41,5 +41,62 @@
     "T_min": 0.0027,
     "T_max": 2.26,
     "claim": "With the sole exception of the first expiration, the fit quality is almost perfect."
+  },
+  "lee_moment_bound": {
+    "_where": "Lee (2004), as stated in Gatheral (2006), The Volatility Surface, Chapter 7, pp.97-98: lim sup of total implied variance / |k| lies in [0, 2] in each wing. The paper cites it on p.1 and links it to Condition 1 of Theorem 4.2 in Remark 4.3, p.16.",
+    "max_wing_slope": 2.0
+  },
+  "book_table31": {
+    "_where": "Gatheral (2006), The Volatility Surface, Table 3.1, p.39: SPX ATM implied variance and ATM variance skew d(sigma^2)/dk from an SVI fit, close of 15-Sep-2005. T_years converts the printed time to expiry (1 day = 1/365, n months = n/12).",
+    "expiry": [
+      "Sep-05",
+      "Oct-05",
+      "Nov-05",
+      "Dec-05",
+      "Mar-06",
+      "Jun-06",
+      "Dec-06",
+      "Jun-07"
+    ],
+    "time_to_expiry": [
+      "1 day",
+      "1 month",
+      "2 months",
+      "3 months",
+      "6 months",
+      "9 months",
+      "15 months",
+      "21 months"
+    ],
+    "T_years": [
+      0.0027397260273972603,
+      0.08333333333333333,
+      0.16666666666666666,
+      0.25,
+      0.5,
+      0.75,
+      1.25,
+      1.75
+    ],
+    "atm_variance": [
+      0.0109,
+      0.0123,
+      0.0149,
+      0.0161,
+      0.0183,
+      0.0195,
+      0.0209,
+      0.022
+    ],
+    "atm_variance_skew": [
+      -0.0955,
+      -0.1601,
+      -0.1372,
+      -0.1221,
+      -0.0945,
+      -0.0815,
+      -0.0679,
+      -0.0594
+    ]
   }
 }

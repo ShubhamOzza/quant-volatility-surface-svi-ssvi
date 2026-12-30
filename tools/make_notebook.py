@@ -23,24 +23,35 @@ from render import load_context, render_text  # noqa: E402
 OUT = ROOT / "notebooks" / "Gatheral_Jacquier_2014_Replication.ipynb"
 
 CELLS = [
-("md", """# Arbitrage-free SVI volatility surfaces: a replication of Gatheral & Jacquier (2014)
+("md", """# Can SVI fit a real option smile without allowing arbitrage?
 
-**Paper:** {{config.paper.citation}}
+Replication of Gatheral, J. and Jacquier, A. (2014), "Arbitrage-free SVI volatility surfaces", Quantitative Finance
+14(1), 59-71 ([arXiv:1204.0646]({{config.paper.url}})). Part of my MS FinTech portfolio at UT Dallas.
 
-**The paper's claim.** SVI, a five-parameter formula for one expiry's implied volatility smile, fits equity option
-markets well but can describe prices that allow arbitrage. Gatheral and Jacquier give an exact test for that, a
-surface family (SSVI) with simple conditions that rule it out, a way to repair a bad smile, and a calibration recipe.
-On SPX options they report that, apart from the first expiry, "the fit quality is almost perfect".
+Short version. SVI is a five-parameter formula for one expiry's implied volatility smile. It fits equity options well,
+but nothing in it stops the prices it implies from allowing arbitrage. The paper gives an exact test for that, a
+surface family (SSVI) with conditions that rule it out, a repair for a bad smile and a calibration recipe, and says
+that on SPX options "the fit quality is almost perfect" after the first expiry. I rebuilt every formula, reproduced
+the paper's printed examples, tested its theorems on {{results.theorems.n_draws}} random surfaces, and ran its recipe
+on a real SPX chain ({{results.real.n_expiries}} expiries, {{results.real.n_quotes}} quotes from
+{{results.snapshot.spot_date}}). The test of the "almost perfect" claim was committed before I fitted any real data.
+I added an overfitting check, a test of how the skew falls with maturity, and two checks from Gatheral's book.
 
-**What I did.** I rebuilt every formula from the paper, reproduced its printed examples digit by digit, tested its
-theorems on thousands of random surfaces, and ran its calibration recipe on a real SPX option chain
-({{results.real.n_expiries}} expiries, {{results.real.n_quotes}} quotes). The test of the "almost perfect" claim,
-with its pass mark, was committed in `config.yaml` before I fitted any real data.
+Main results. All {{results.n_exact}} closed-form numbers of Example 5.1 match to the printed digits, but the
+"optimal" repaired wing does not ({{results.optimal_c_rel_gap:.1%}} away). Theorem 4.2 holds on every draw;
+Remark 4.4 fails for γ > 1/2. On SPX the recipe removes the butterfly arbitrage that all
+{{results.real.n_free_with_arbitrage}} unconstrained fits contain, at {{results.real.rmse_cost_median:.2f}} vol points
+of median error, and the "almost perfect" claim fails in {{results.real.claim.n_rest_failing}} of
+{{results.real.claim.n_rest}} expiries. Section 17 explains what replicates, what does not and why.
 
-**How to read this notebook.** The paper's examples, the theorem checks on single surfaces and the data preparation
-run live below. The calibration of all expiries takes several minutes, so its fitted parameters are read from
+The fast parts run live below. The calibration takes several minutes, so its fitted parameters are read from
 `reports/`, which `python -m svi.run_all` writes. Every number in the text is filled in from those files when the
-notebook is built; none is typed by hand."""),
+notebook is built."""),
+
+("md", """## 0. Setup
+
+Imports, the project paths, the settings in `config.yaml`, the paper's numbers in `paper/targets.json` and the
+results of the full run."""),
 
 ("code", """import json, sys
 from pathlib import Path
@@ -64,41 +75,110 @@ tab = lambda name: pd.DataFrame(res["tables"][name]["rows"])
 pd.set_option("display.width", 160)
 vs.apply()"""),
 
-("md", """## 1. SVI and the two kinds of arbitrage
+("md", """## 1. The paper in one page
 
-Option traders quote implied volatility, but the natural quantity for a whole expiry is the total implied variance
-w(k) = σ²(k) T, as a function of log-moneyness k = log(K / F). Raw SVI writes it as
+The problem. Option traders quote implied volatility, but the natural quantity for a whole expiry is the total
+implied variance w(k) = σ²(k) T, as a function of log-moneyness k = log(K / F). Raw SVI writes it as
 
     w(k) = a + b ( ρ (k - m) + sqrt((k - m)² + σ²) )
 
-Each parameter has a job: a sets the overall level, b the steepness of the wings, ρ tilts the smile (the skew), m
-shifts it sideways and σ rounds off the bottom. The formula is a hyperbola, so both wings are straight lines in k,
-which matches the theory of how implied variance behaves far from the money.
+a sets the level, b the steepness of the wings, ρ tilts the smile, m shifts it sideways and σ rounds off the bottom.
+The wings are straight lines in k, which Roger Lee's moment formula says they must be. Nothing in the formula stops
+two kinds of arbitrage:
 
-Nothing in the formula guarantees that the prices it implies are free of arbitrage. Two kinds matter:
+* Butterfly arbitrage, within one expiry. Call prices must be convex in strike, so the risk-neutral density must be
+  non-negative. The paper's equation (2.1) defines a function g(k) from w, w' and w''; the density is g(k) times a
+  positive factor, so the smile is free of butterfly arbitrage exactly when g(k) ≥ 0 for every k.
+* Calendar arbitrage, across expiries. At a fixed k, total variance must not fall as maturity grows.
 
-* Butterfly arbitrage, within one expiry. Option prices must be convex in strike, or a butterfly spread would cost
-  less than nothing. Equivalently, the risk-neutral density of the terminal price must be non-negative.
-* Calendar arbitrage, across expiries. At a fixed moneyness, total variance must not fall as maturity grows, or a
-  calendar spread would have a negative price.
+The authors' idea. Describe the whole surface with one formula whose arbitrage conditions are simple, SSVI, and use
+it as the starting point and the safety net for SVI fits expiry by expiry.
 
-The paper's tool for the first kind is the function g(k) of its equation (2.1), built from w, w' and w''. The density
-equals g(k) times a strictly positive factor, so the smile is free of butterfly arbitrage exactly when g(k) ≥ 0 for
-every k."""),
+What the paper does, in order:
 
-("md", """## 2. Design
+1. Example 3.1 (p.10): an SVI smile from Axel Vogt that looks normal but has g < 0.
+2. Section 3.3: the SVI-JW parameters (ATM variance, skew, wing slopes, minimum variance) and the maps to and from raw SVI.
+3. Section 4: SSVI, Theorem 4.1 (no calendar arbitrage), Theorem 4.2 and Lemma 4.2 (no butterfly arbitrage), Remark 4.4 (a power-law family free of both).
+4. Section 5.1 and Example 5.1 (p.20): repair a bad smile by replacing its call wing and minimum variance.
+5. Section 5.2 (p.21): the calibration recipe. Section 5.4 (p.23): SPX quotes from 3pm on 15 September 2011, 14 expiries, and the "almost perfect" fit, shown in its Figures 3 and 4.
+
+In pseudo code, the recipe of step 5:
+
+```
+quotes  = SPX chain -> OTM calls and puts, forwards from put-call parity, Black-76 implied vols
+theta_t = ATM total variance per expiry, made increasing in t
+(rho, eta) = fit square-root SSVI to all expiries by squared price errors   # Section 5.2, step 2
+for each expiry (either order, the paper says it makes little difference):
+    start from that expiry's square-root SVI smile
+    minimise sum (model price - mid price)^2
+             + big penalty * crossedness with the previous and next slice   # Definition 5.1
+```
+
+The recipe names only the calendar penalty. Section 5.3 then takes the fitted smiles to be free of butterfly
+arbitrage, so I add a butterfly penalty on g(k) < 0 and the Section 5.1 repair for anything left (section 10).
+
+The paper's printed numbers are the SVI-JW parameters of the Vogt smile (v = {{targets.example51_jw.v}},
+ψ = {{targets.example51_jw.psi}}, p = {{targets.example51_jw.p}}, c = {{targets.example51_jw.c}},
+ṽ = {{targets.example51_jw.v_tilde}}), the guaranteed repair (c' = {{targets.example51_guaranteed.c}},
+ṽ' = {{targets.example51_guaranteed.v_tilde}}) and the optimal repair (c* = {{targets.example51_optimal.c}}), all in
+Example 5.1. For SPX it reports no fit statistics, only the figures and the sentence of Section 5.4.
+
+What is the same and what is different here:
+
+| | Paper | This replication |
+|---|---|---|
+| Data | SPX quotes at 3pm on 15 September 2011, supplied privately | SPX chain with bids and asks from Yahoo Finance, last trade {{results.snapshot.last_trade_utc}} |
+| Expiries | {{targets.section54.n_expirations}}, from T = {{targets.section54.T_min}} to {{targets.section54.T_max}} years | {{results.real.n_expiries}}, from T = {{results.real.T_min:.4f}} to {{results.real.T_max:.3f}} years |
+| Forwards and rates | not described | put-call parity, one Huber regression line for the rate over all expiries |
+| Objective | squared differences in option prices | the same, plus a run weighted by each quote's half-spread |
+| Penalties | a "big penalty" for crossing the previous or next slice, size not stated | calendar penalty against the previous expiry on the quoted strikes, plus a butterfly penalty, weights from {{config.calibration.penalty_path.0:.0e}} to {{config.calibration.penalty_path.4:.0e}} raised step by step |
+| Butterfly arbitrage | assumed absent after the recipe (Section 5.3) | penalised, then repaired with Section 5.1, then measured |
+| Beyond the quotes | SSVI extrapolation (Section 5.3) | not implemented |
+| Fit claim | "almost perfect" after the first expiry | pre-registered test: at least {{config.claims.within_spread_share_min:.0%}} of quotes inside the bid-ask range |"""),
+
+("md", """## 2. Data
+
+Two kinds of data go into this replication. The first is the paper's own numbers: the Vogt smile's raw parameters
+and the printed results of Example 5.1, typed into `paper/targets.json` with their pages. Everything in sections 4
+to 8 is computed from those five raw parameters.
+
+The second is a real option chain. The paper's 2011 quotes are not public, so I use the same market today: every SPX
+option Yahoo Finance listed, with bid, ask, last price, last trade time, volume and open interest. It was downloaded
+once and stored in `data/`, so every run uses the same file. Below are its size, its settlement roots and a few random
+rows."""),
+
+("code", """snap, meta = load_snapshot(cfg)
+display(pd.Series(meta))
+display(snap.assign(root=snap["contractSymbol"].map(root_of)).groupby("root").agg(
+    quotes=("strike", "size"), expiries=("expiry", "nunique"), calls=("type", lambda s: (s == "call").sum())))
+display(pd.Series(res["real"]["profile"]).drop("roots"))
+snap.sample(5, random_state=0)"""),
+
+("md", """The raw chain has {{results.real.profile.n_rows}} quotes on {{results.real.profile.n_expiries}} expiries. Three
+things about it shape the preparation in section 9. There are three roots: PM-settled SPXW weeklies, AM-settled SPX
+monthlies and a few SPXO contracts, which settle at different times on the same date, so each expiry needs one of
+them. {{results.real.profile.share_zero_bid:.0%}} of the quotes have no bid, mostly far from the money, and cannot be
+used. And only {{results.real.profile.share_traded_on_day:.0%}} of the contracts traded on the snapshot day; the rest
+show a last trade days or weeks earlier, so their quotes may be left over from earlier and need a staleness test. The
+snapshot is from Christmas Eve, a half session, which I could not avoid with a single free download."""),
+
+("md", """## 3. Design
 
 | Choice | Setting | Why |
 |---|---|---|
 | Butterfly check | g(k) on k from {{config.replication.check_grid.min}} to {{config.replication.check_grid.max}}, {{config.replication.check_grid.n}} points | SVI wings are straight lines, so a wide grid catches every dip |
 | Exact numbers | relative tolerance {{config.replication.tolerance_exact_rel}} | the paper prints seven significant digits |
+| Optimal repair | relative tolerance {{config.replication.tolerance_optimal_rel}} | its objective's strike grid and weights are not stated, so it gets a looser bar |
 | Theorem checks | {{config.replication.theorem_check.n_draws}} random SSVI surfaces, seed {{config.replication.theorem_check.seed}} | a theorem should hold on every draw, so one violation is enough to refute it |
 | Real data | one SPX chain from Yahoo Finance, stored in `data/` | the paper's 2011 quotes are private; SPX is the same market |
+| Quote filters | bid at least {{config.filters.min_bid}}, at least {{config.filters.min_quotes_per_expiry}} quotes per expiry, at most {{config.filters.max_years_to_expiry}} years | empty bids have no implied vol; thin expiries cannot pin five parameters |
 | Calibration | the Section 5.2 recipe: square-root SVI start, then raw SVI per expiry under arbitrage penalties | the paper's own method |
+| Baseline | every expiry fitted with SVI and no penalties | shows what the arbitrage constraints cost |
 | Claim test | fitted vol inside the bid-ask range for at least {{config.claims.within_spread_share_min:.0%}} of quotes in every expiry after the first | a fixed reading of "almost perfect", written down before fitting |
-| Overfitting check | refit with every {{config.calibration.holdout_every}}th strike held out | five parameters per expiry could chase noise |"""),
+| Overfitting check | refit with every {{config.calibration.holdout_every}}th strike held out | five parameters per expiry could chase noise |
+| Skew extension | slope of log skew on log T, expiries of at least {{config.extension.skew_min_years}} years, {{config.extension.bootstrap.n}} bootstrap draws | square-root SVI assumes a slope of -1/2; the shortest expiries are dominated by noise |"""),
 
-("md", """## 3. The Vogt smile: an SVI smile with a negative density
+("md", """## 4. The Vogt smile: an SVI smile with a negative density (Example 3.1)
 
 Example 3.1 of the paper gives raw SVI parameters, attributed to Axel Vogt, that look like an ordinary smile but imply
 arbitrage. They come from `paper/targets.json`. Below I draw the smile, the function g and the density it implies."""),
@@ -126,7 +206,7 @@ plt.tight_layout(); plt.show()"""),
 and so is the density there, as the paper's Figure 1 shows (on the density's scale the dip is too small to see, which is why g is the better diagnostic). Someone using this smile would be quoting call
 prices that are not convex in strike, and a butterfly spread in that region would pay to be held."""),
 
-("md", """## 4. SVI-JW: parameters a trader can read
+("md", """## 5. SVI-JW: parameters a trader can read (Section 3.3)
 
 Raw SVI's parameters are hard to interpret and change with maturity. The paper's "jump-wings" parameterisation
 (SVI-JW) describes the same smile with quantities a trader watches: v, the ATM variance; ψ, the ATM skew; p and c,
@@ -142,7 +222,7 @@ print("round trip raw -> JW -> raw, largest parameter change:", max(abs(back.as_
 ("md", """All five match to the printed digits, and converting back recovers the raw parameters, so both directions of
 the mapping are right."""),
 
-("md", """## 5. The guaranteed repair (Section 5.1)
+("md", """## 6. The guaranteed repair (Section 5.1)
 
 The idea of the repair: keep what the market pins down well, the ATM variance, the ATM skew and the put wing, and
 replace the call wing and the minimum variance with values that cannot produce arbitrage. Section 5.1 gives them in
@@ -161,7 +241,7 @@ print(f"Remark 5.1: v(1 - rho^2) = {j.v * (1 - p.rho ** 2):.6f}, v_tilde = {j.v_
 {{results.replication.guaranteed.min_g:.4f}}: no arbitrage anywhere. Remark 5.1 says a simpler sufficient condition,
 v(1 − ρ²) < ṽ, fails for the Vogt smile; it does, so the paper is right that this smile needs the full repair."""),
 
-("md", """## 6. The "optimal" repair, and the one number I could not reproduce
+("md", """## 7. The "optimal" repair, and the one number I could not reproduce (Example 5.1)
 
 The guaranteed repair changes the smile more than necessary. Example 5.1 also reports an "optimal" arbitrage-free
 choice: keep ṽ, and pick the call wing c that minimises the squared differences in option prices from the original
@@ -183,6 +263,9 @@ pd.DataFrame({"c": [c_boundary, res["replication"]["optimal_price_fit"]["c"], c_
                                                 price_sse(j, t, k_fit, c_paper, vt_paper)]},
              index=["arbitrage boundary (live)", "penalised search (run_all)", "paper's c*"])"""),
 
+("md", """The figure below puts the three smiles side by side: the original Vogt smile, the guaranteed repair and the
+repair at the arbitrage boundary, each with its g(k)."""),
+
 ("code", """display(Image(str(ROOT / "figures" / "fig1_vogt_repair.png")))"""),
 
 ("md", """The boundary is at c = {{results.replication.optimal_boundary.c:.5f}}, {{results.optimal_c_rel_gap:.1%}} away
@@ -192,7 +275,7 @@ from the paper's c*. The paper's choice is strictly inside the arbitrage-free re
 weights its objective used, so a different objective could explain the gap. Its ṽ* matches because it is the
 original ṽ unchanged. I count this as not reproduced and say so."""),
 
-("md", """## 7. SSVI and its theorems
+("md", """## 8. SSVI and its theorems (Section 4)
 
 SSVI describes a whole surface with one formula: w(k, θ) = θ/2 (1 + ρφk + sqrt((φk + ρ)² + 1 − ρ²)), where θ is the ATM
 total variance of each expiry and φ(θ) controls how the smile flattens with maturity. The paper proves:
@@ -246,21 +329,13 @@ for gamma in (0.4, 0.8):
                  "lowest g over all expiries": worst})
 pd.DataFrame(rows).set_index("gamma")"""),
 
-("md", """## 8. Real data: an SPX option chain
+("md", """With γ = 0.4 the largest value of θφ²(1 + |ρ|) stays below 4 and g stays positive at every expiry. With γ = 0.8
+it grows far past 4 at the shortest expiries and the lowest g is negative, so the surface has butterfly arbitrage even
+though η is inside the bound of Remark 4.4. The Monte Carlo count above says how often that happens."""),
 
-### Why SPX, and what the data looks like
 
-The paper calibrates to SPX options from 15 September 2011, supplied privately. Those quotes are not public, so I use
-the same market today: a full SPX chain with bids and asks from Yahoo Finance, stored in `data/` so every run uses
-the same file. The paper's test is about whether SVI can fit a liquid index smile; SPX is the most liquid one there
-is."""),
 
-("code", """snap, meta = load_snapshot(cfg)
-display(pd.Series(meta))
-snap.assign(root=snap["contractSymbol"].map(root_of)).groupby("root").agg(
-    quotes=("strike", "size"), expiries=("expiry", "nunique"))"""),
-
-("md", """### Preparing the quotes
+("md", """## 9. Preparing the SPX quotes
 
 Each step below has a reason that comes from how SPX options trade.
 
@@ -269,7 +344,7 @@ Each step below has a reason that comes from how SPX options trade.
    settlement time.
 2. Discount factors and forwards from put-call parity, C − P = D (F − K). The slope of C − P in strike gives the
    discount factor of each expiry. Short expiries give very noisy rates (a few cents of quote error over a few days is
-   a large rate), so all expiries are pooled into one robust (Huber) line r(T) = r0 + r1 T, which down-weights the wild
+   a large rate), so all expiries are pooled into one Huber regression line r(T) = r0 + r1 T, which down-weights the wild
    points, and each expiry's forward is read from parity with that discount factor.
 3. Out-of-the-money quotes only (calls above the forward, puts below), because they are the liquid ones, converted to
    Black-76 implied vols at the bid, the mid and the ask.
@@ -289,7 +364,7 @@ print("same quotes and implied vols as the stored panel:",
 fig, ax = plt.subplots(figsize=(7.5, 3.6))
 ax.scatter(expiries["T"], 100 * expiries["r_parity"], s=18, color=vs.NEUTRAL, label="parity rate of one expiry")
 T_line = np.linspace(0, expiries["T"].max(), 50)
-ax.plot(T_line, 100 * (curve["r0"] + curve["r1"] * T_line), color=vs.SERIES[0], lw=2, label="robust line used")
+ax.plot(T_line, 100 * (curve["r0"] + curve["r1"] * T_line), color=vs.SERIES[0], lw=2, label="Huber line used")
 ax.set_ylim(-2, 10); ax.set_xlabel("years to expiry"); ax.set_ylabel("rate (%)"); ax.legend(frameon=False)
 ax.set_title("Put-call parity rate of each expiry")
 plt.show()"""),
@@ -302,9 +377,10 @@ in the next project (Longstaff & Schwartz) the line is fitted only to expiries o
 This leaves {{results.real.n_expiries}} expiries from
 T = {{results.real.T_min:.4f}} to {{results.real.T_max:.3f}} years."""),
 
-("md", """## 9. The calibration recipe (Section 5.2)
+("md", """## 10. The calibration recipe (Section 5.2)
 
-The paper's recipe, which I followed step by step:
+The recipe as I ran it. The square-root start and the slice-by-slice price fit with a calendar penalty are the
+paper's; the butterfly penalty in step 2 and the repair in step 3 are my additions, for the reason in section 1:
 
 1. Fit square-root SVI (SSVI with φ = η / sqrt(θ)) to all expiries at once. It has only two parameters for the whole
    surface and is free of arbitrage by construction, so it gives a sensible starting smile for every expiry. ATM
@@ -335,13 +411,25 @@ for ax, exp in zip(axes, show):
 axes[0].legend(frameon=False)
 plt.tight_layout(); plt.show()"""),
 
-("md", """## 10. How good is the fit?
+("md", """On the first expiry both fits follow the quotes closely, with the arbitrage-free one slightly low at the far
+put end. Near three months the two agree around the money, but in the deep put wing the arbitrage-free fit falls
+well below the quotes while the unconstrained fit stays on them, and on the call side it sits a little above. That
+put wing is where most of the arbitrage-free fit's error comes from, as the next section shows. One mid quote just
+above the money sits far below its neighbours. The stale filter only removes quotes whose prices break monotonicity
+or convexity by more than one half-spread, and it kept this one."""),
 
-All errors are in volatility points, so 1 means one percentage point of implied volatility."""),
+("md", """## 11. How good is the fit?
+
+All errors are in volatility points, so 1 means one percentage point of implied volatility. The summary table
+compares the arbitrage-free fit under the paper's weighting and under spread weighting with the unconstrained
+baseline; the figures show eight of the smiles, the fitted total variance surface and the error of every expiry."""),
 
 ("code", """display(tab("summary"))
 for f in ("fig2_spx_slices.png", "fig3_total_variance.png", "fig4_fit_quality.png"):
     display(Image(str(ROOT / "figures" / f)))"""),
+
+("md", """The full table has one row per expiry, with its error, its half-spread, the share of quotes inside the
+spread, the lowest g and the repair that was applied."""),
 
 ("code", """tab("expiries")"""),
 
@@ -355,7 +443,7 @@ Most of the error sits in the deep put wing (figure 2). The paper's objective us
 deep out-of-the-money puts have tiny prices, so they barely count in the fit even though their vol errors are
 large."""),
 
-("md", """## 11. The pre-registered test of "almost perfect"
+("md", """## 12. The pre-registered test of "almost perfect" (Section 5.4)
 
 Section 5.4 says that "with the sole exception of the first expiration, the fit quality is almost perfect". That
 sentence has to be turned into a test before it can fail, so I wrote one down before fitting: the fitted vol must lie
@@ -380,20 +468,29 @@ does not remove it. Second, the spreads: these SPX spreads are very tight (media
 strikes. I cannot compare with the paper's 2011 spreads, which it does not report. So the honest conclusion is narrower than "the paper is wrong": on a 2026 SPX chain,
 SVI's fit is good but not inside the bid-ask range, and the paper's sentence does not survive a precise reading."""),
 
-("md", """## 12. Arbitrage left in the final surface
+("md", """## 13. Arbitrage left in the final surface
 
-The recipe is meant to leave no arbitrage, so I measured what remains.
+The recipe is meant to leave no arbitrage, so I measured what remains: which repair each expiry needed, the lowest g
+after the repair, and how far a shorter expiry sits above a longer one inside the quoted strikes and outside them."""),
 
-* Butterfly: {{results.real.repairs.none}} expiries needed no repair, {{results.real.repairs.call_wing}} had the call
+("code", """per = pd.read_csv(ROOT / "reports" / "per_expiry.csv")
+display(per["repair"].value_counts().rename("expiries"))
+pd.Series({"expiries with g < 0 after the repair": int((per["min_g"] < 0).sum()),
+           "lowest g": per["min_g"].min(),
+           "largest calendar gap inside the quotes": per["calendar_gap_quoted"].max(),
+           "neighbouring pairs crossing outside the quotes": int((per["crossedness_next"] > 0).sum())})"""),
+
+("md", """* Butterfly: {{results.real.repairs.none}} expiries needed no repair, {{results.real.repairs.call_wing}} had the call
   wing repaired, {{results.real.repairs.put_wing}} the put wing and {{results.real.repairs.both_wings}} both. In
   {{results.real.repairs.unrepaired}} expiries a tiny negative g remains that the wing repair cannot remove (the worst
-  is {{results.real.svi_min_g_worst:.4f}}).
+  is {{results.real.svi_min_g_worst:.4f}}), against {{results.real.n_free_with_arbitrage}} of
+  {{results.real.n_expiries}} unconstrained fits with clear violations.
 * Calendar: inside the quoted strikes, the most a shorter expiry sits above a longer one is
   {{results.real.max_calendar_gap_quoted:.2e}} in total variance. Outside the quotes
   {{results.real.n_crossed_full_line}} neighbouring pairs still cross; the paper handles that region by extrapolating
-  with SSVI (Section 5.3), which I did not implement.
+  with SSVI (Section 5.3), which I did not implement."""),
 
-## 13. Overfitting check
+("md", """## 14. Overfitting check
 
 Five parameters per expiry could chase noise in the quotes. To check, the whole recipe is rerun with every
 {{results.real.holdout.every}}th strike left out, and the error is measured on the left-out quotes."""),
@@ -404,7 +501,7 @@ Five parameters per expiry could chase noise in the quotes. To check, the whole 
 {{results.real.holdout.svi.in_sample_rmse:.2f}} in sample (pooled over all quotes, which is why these differ from the
 per-expiry medians above). Held-out error is no worse, so the fit is not overfitting."""),
 
-("md", """## 14. Extension: does the ATM skew fall like 1/sqrt(T)?
+("md", """## 15. Extension: does the ATM skew fall like 1/sqrt(T)?
 
 Square-root SVI, the paper's starting surface, builds in an ATM skew that falls like T^(−1/2). That is a testable
 statement about the market, and the fitted smiles let me test it. The skew of each fitted expiry is ψ / sqrt(T)
@@ -418,29 +515,143 @@ display(Image(str(ROOT / "figures" / "fig5_skew_scaling.png")))"""),
 [{{results.real.skew.ci_low:.3f}}, {{results.real.skew.ci_high:.3f}}], which
 {{results.real.skew.sqrt_svi_inside_ci?includes|excludes}} the square-root value of −1/2. The skew decays more slowly
 than square-root SVI assumes, and the points do not lie on one straight line either: flatter than the fit at the
-shortest expiries and steeper at the longest. A single power law is a summary, not a law."""),
+shortest expiries and steeper at the longest, so a single power law is only a summary. The orange points come from
+Gatheral's book and are explained in the next section."""),
 
-("md", """## 15. What matched and what did not
+("md", """## 16. Two checks from Gatheral's book (added in the recheck)
+
+Gatheral's *The Volatility Surface* (2006) covers SVI in Chapter 3 and the behaviour of the smile at extreme strikes
+in Chapter 7. I added two checks from it after the results above were known, so `config.yaml` marks them as not
+pre-registered.
+
+The first is Lee's moment formula (pp.97-98): total implied variance can grow at most like
+{{targets.lee_moment_bound.max_wing_slope}} |k| in each wing, whatever the model. The paper cites it on p.1 and ties it
+to the first condition of Theorem 4.2 in Remark 4.3. For raw SVI the wing slopes are b(1 + ρ) for calls and b(1 − ρ)
+for puts. The second is the book's Table 3.1: ATM skews of an SVI fit to SPX on 15 September 2005. Fitting the same
+power law to it shows whether the slow skew decay of section 15 is particular to my chain."""),
+
+("code", """lee = res["real"]["lee"]
+display(pd.DataFrame({k_: lee[k_] for k_ in ("svi", "free")}).T.rename(index={"svi": "arbitrage-free SVI", "free": "unconstrained SVI"}))
+pd.DataFrame({"SPX 2026, all expiries": res["real"]["skew"], "SPX 2026, the book's range": res["real"]["skew_book_range"],
+              "SPX 2005 (book Table 3.1)": res["real"]["book_skew"]}).T[["slope", "ci_low", "ci_high", "n_expiries"]]"""),
+
+("md", """Every arbitrage-free smile stays far inside Lee's bound: the steepest call wing is
+{{results.real.lee.svi.max_right:.2f}} and the steepest put wing {{results.real.lee.svi.max_left:.2f}}. The
+unconstrained fits are different: {{results.real.lee.free.n_above}} of {{results.real.lee.free.n}} have a wing
+steeper than the bound, up to {{results.real.lee.free.max_right:.2f}} on the call side. Those smiles would price
+far out-of-the-money calls in a way no arbitrage-free model can, another kind of arbitrage beyond the negative
+densities counted in section 13.
+
+On the book's 2005 smile the power is {{results.real.book_skew.slope:.2f}}
+([{{results.real.book_skew.ci_low:.2f}}, {{results.real.book_skew.ci_high:.2f}}],
+{{results.real.book_skew.n_expiries}} expiries, the one-day expiry left out by the same minimum). Over the same range
+of maturities the 2026 chain gives {{results.real.skew_book_range.slope:.2f}}
+([{{results.real.skew_book_range.ci_low:.2f}}, {{results.real.skew_book_range.ci_high:.2f}}]). Both decay more slowly
+than square-root SVI's -1/2, so the slow decay is not a quirk of one chain. The 2005 skew falls a little faster, and the
+two intervals only just fail to overlap. The book's points are themselves read from an SVI fit, so their interval is
+narrower than real quotes would give."""),
+
+("md", """## 17. Re-evaluation
+
+Here I go back over the paper section by section and over my own plan, and sort what held from what did not.
+
+### What replicates
 
 | Paper | This replication |
 |---|---|
-| SVI-JW numbers, guaranteed wing, Remark 5.1 | reproduced to every printed digit ({{results.n_exact_match}} of {{results.n_exact}}) |
-| Optimal wing c* | not reproduced; the optimum here is the arbitrage boundary, {{results.optimal_c_rel_gap:.1%}} away |
-| Theorem 4.2, Lemma 4.2 | hold on every random draw |
-| Remark 4.4 | holds only for γ ≤ 1/2 |
-| "Fit quality almost perfect" on SPX | fails the pre-registered test in {{results.real.claim.n_rest_failing}} of {{results.real.claim.n_rest}} expiries |
-| The recipe removes arbitrage that unconstrained fits contain | yes, at {{results.real.rmse_cost_median:.2f}} vol points of median error |
+| SVI-JW numbers, guaranteed wing, Remark 5.1 (Example 5.1) | reproduced to every printed digit ({{results.n_exact_match}} of {{results.n_exact}}) |
+| Theorem 4.2 and Lemma 4.2 | hold on all {{results.theorems.n_draws}} random draws |
+| The Vogt smile has a negative density (Figure 1) | yes, for k between {{results.replication.vogt.negative_region.0:.2f}} and {{results.replication.vogt.negative_region.1:.2f}} |
+| The recipe removes arbitrage that unconstrained fits contain | yes: {{results.real.n_free_with_arbitrage}} of {{results.real.n_expiries}} unconstrained fits have a negative density, the arbitrage-free fits keep only tiny violations, at {{results.real.rmse_cost_median:.2f}} vol points of median error |
 
-**Changes after pre-registration.** The design commit fixed the paper targets, the tolerances and the claim threshold.
-After the first real-data run I changed the optimiser's handling of the penalties (smooth penalties applied by
-continuation, residuals divided by one constant per expiry), extended the wing repair to the put wing, limited the
-calendar penalty to the quoted strikes as the paper does, added the stale-quote filter, and corrected the skew
-definition in the extension to ψ / sqrt(T). The claim threshold did not change. Each change is listed with its reason
-in `README.md`.
+### What does not replicate
 
-**Limitations.** One snapshot on one day, a half session on Christmas Eve; the paper also used one day, but another day
-will give different numbers. Yahoo quotes are delayed and not synchronised. The SSVI extrapolation of Section 5.3 is
-not implemented, so calendar arbitrage is controlled only within the quoted strikes."""),
+| Paper | This replication |
+|---|---|
+| Optimal wing c* = {{targets.example51_optimal.c}} (Example 5.1) | the optimum here is the arbitrage boundary, {{results.replication.optimal_boundary.c:.4f}}, {{results.optimal_c_rel_gap:.1%}} away |
+| Remark 4.4: the power-law family is free of static arbitrage | only for γ ≤ 1/2; {{results.theorems.remark44.gamma_gt_half.actual_butterfly_arbitrage}} of {{results.theorems.remark44.gamma_gt_half.draws}} draws with γ > 1/2 have a negative density |
+| "The fit quality is almost perfect" after the first expiry (Section 5.4) | fails the pre-registered test in {{results.real.claim.n_rest_failing}} of {{results.real.claim.n_rest}} expiries, under both weightings |
+
+### Why, in order of how much I think it matters
+
+1. Spreads. Today's SPX spreads are very tight (median half-spread {{results.real.half_spread_median:.2f}} vol
+   points), and five parameters cannot sit inside them across hundreds of strikes. Even the unconstrained fit has only
+   {{results.real.free_within_median:.0%}} of quotes inside the spread at the median. The paper reports no spreads for
+   2011, so I cannot say how much easier its bar was.
+2. The objective. Unweighted price errors make deep out-of-the-money puts, which have tiny prices, almost free to
+   miss in vol terms. Spread weighting moves the error but does not remove it.
+3. The data. Yahoo quotes are delayed and not synchronised, {{results.real.n_stale_dropped}} quotes failed the
+   staleness test, and the snapshot is a half session on Christmas Eve.
+4. The rate line. Pooling every expiry tilts it at the long end, so the longest forwards carry a small error.
+5. For c*, the paper's objective. It does not give the strike grid or weights, and a different objective would put
+   the optimum elsewhere. Remark 4.4 is a different case: it is a mathematical slip, since θφ(θ)² grows without bound
+   at short maturities when γ > 1/2.
+
+### What I got wrong along the way
+
+All of these are in `HISTORY.md`. The August version of this repo ran on a synthetic chain from its own generator, so
+none of its results said anything about the paper. In the first real-data run the optimiser stalled with hard
+constraints and max-type penalties until I switched to smooth penalties applied by continuation. My first skew
+regression used ψ itself instead of ψ / sqrt(T), a definition error I fixed before writing up. And I pooled every
+expiry into the rate line without looking at how far the short end scatters.
+
+### Against my proposal
+
+| Proposal step (`docs/proposal.md`) | Status |
+|---|---|
+| 1-3. Targets, formulas, Examples 3.1 and 5.1 | done; c* not reproduced |
+| 4. Theorem 4.2, Lemma 4.2, Remark 4.4 on random surfaces | done; Remark 4.4 fails for γ > 1/2 |
+| 5. SPX chain and its preparation | done, plus a staleness filter added after the first run |
+| 6. Section 5.2 recipe with an unconstrained baseline | done, plus a spread-weighted run |
+| 7. Pre-registered claim test | done; the claim fails |
+| 8. Holdout refit | done; no overfitting |
+| 9. Skew extension | done; the power is {{results.real.skew.slope:.2f}}, not -1/2 |
+| Out of scope: SSVI extrapolation, more days | not done |
+
+### Changes after pre-registration
+
+The design commit fixed the paper targets, the tolerances and the claim threshold. After the first real-data run I
+changed the optimiser's handling of the penalties (smooth penalties applied by continuation, residuals divided by one
+constant per expiry), extended the wing repair to the put wing, limited the calendar penalty to the quoted strikes as
+the paper does, added the stale-quote filter, and corrected the skew definition in the extension to ψ / sqrt(T). The
+claim threshold did not change. In the recheck of December 2026 I added the two checks of section 16 and the data
+profile of section 2; they read the stored fits and change no earlier number. Each change is listed with its reason in
+`README.md`.
+
+### Limitations
+
+One snapshot on one day, a half session on Christmas Eve; the paper also used one day, but another day will give
+different numbers. Yahoo quotes are delayed and not synchronised. The SSVI extrapolation of Section 5.3 is not
+implemented, so calendar arbitrage is controlled only within the quoted strikes, and small butterfly violations
+remain in {{results.real.repairs.unrepaired}} expiries.
+
+### If I took this further
+
+I would fit several days, including a stressed one, from a synchronised end-of-day source such as Cboe's own data,
+and fit the rate curve only to expiries long enough to pin it. I would add the Section 5.3 SSVI extrapolation so
+calendar arbitrage is controlled beyond the quotes, and try a vega-weighted objective, which treats the put wing more
+evenly than either weighting here."""),
+
+("md", """## 18. Wrap up
+
+Can SVI fit a real option smile without allowing arbitrage? Mostly, but not to the precision the paper claims. The
+paper's mathematics holds up where it is exact: its printed examples reproduce digit for digit and its main theorems
+hold on thousands of random surfaces, though Remark 4.4 needs γ ≤ 1/2 and the "optimal" repair is not where the paper
+puts it. On a 2026 SPX chain the recipe removes the arbitrage that every unconstrained fit contains, and keeps every
+wing inside Lee's bound, at a median cost of {{results.real.rmse_cost_median:.2f}} vol points. But the fit is not
+inside the bid-ask range: {{results.real.claim.n_rest_failing}} of {{results.real.claim.n_rest}} expiries after the
+first fail the test I fixed in advance. The main caveat is that this is one snapshot of delayed quotes on a half
+session, and today's spreads are tighter than anything the paper had to meet."""),
+
+("md", """## References
+
+* Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. *Quantitative Finance*, 14(1), 59-71.
+  [arXiv:1204.0646]({{config.paper.url}})
+* Gatheral, J. (2006). *The Volatility Surface: A Practitioner's Guide*. Wiley. Chapter 3 (SVI, Table 3.1) and
+  Chapter 7 (extreme strikes).
+* Lee, R. (2004). The moment formula for implied volatility at extreme strikes. *Mathematical Finance*, 14(3), 469-480.
+* Black, F. (1976). The pricing of commodity contracts. *Journal of Financial Economics*, 3, 167-179.
+* Data: SPX options (Cboe) via Yahoo Finance, retrieved {{results.snapshot.retrieved_utc}}."""),
 ]
 
 

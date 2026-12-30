@@ -86,3 +86,12 @@ extension:
   skew_min_years: 0.02        # skip expiries shorter than about a week
   bootstrap: {n: 5000, seed: 7}
   ci_level: 0.95
+
+recheck:
+  # Added on 2026-12-30, AFTER the results above were known, from Gatheral (2006), The Volatility Surface, in the
+  # Fintech folder. Neither is pre-registered; both are reported as checks, not as tests of the paper.
+  # 1. Lee's moment formula: every fitted wing slope b(1 +/- rho) of total variance must be at most the bound in
+  #    paper/targets.json (lee_moment_bound).
+  # 2. The same skew power-law fit as the extension, on the book's Table 3.1 (SPX, 15-Sep-2005), with the same
+  #    minimum expiry, bootstrap and interval, so a 2005 and a 2026 SPX smile can be compared.
+  book_skew_same_settings_as_extension: true
